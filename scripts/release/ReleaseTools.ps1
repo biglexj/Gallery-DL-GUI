@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # ReleaseTools.ps1 - Gallery-DL-GUI
 # Ecosistema Biglex
 # ==============================================================================
@@ -15,28 +15,6 @@ function Invoke-Checked {
     if ($LASTEXITCODE -ne 0) {
         throw "El comando '$Executable' terminó con código de error $LASTEXITCODE."
     }
-}
-
-function Get-FullJdk {
-    # Se prefieren los JDK 17 instalados por Microsoft: son los que usan
-    # jpackage y los que jvmTarget del proyecto (JVM_17) espera.
-    $candidates = @()
-    $candidates += Get-ChildItem -LiteralPath "C:\Program Files\Microsoft" -Directory -Filter "jdk-17*" -ErrorAction SilentlyContinue |
-        Sort-Object Name -Descending |
-        ForEach-Object { $_.FullName }
-    $candidates += "C:\Program Files\Java\jdk-17"
-    $candidates += $env:JAVA_HOME
-    $candidates += "C:\Program Files\Android\Android Studio\jbr"
-
-    $candidates = $candidates | Where-Object {
-        $_ -and (Test-Path -LiteralPath (Join-Path $_ "bin\jpackage.exe"))
-    }
-
-    $jdk = $candidates | Select-Object -First 1
-    if (-not $jdk) {
-        throw "No se encontró un JDK completo con jpackage.exe. Configura JAVA_HOME o instala un JDK 17+ completo."
-    }
-    return $jdk
 }
 
 function Get-WindowsSdkTool {
@@ -66,36 +44,35 @@ function Assert-SemanticVersion {
     param([Parameter(Mandatory)] [string]$Version)
 
     if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
-        throw "La versión '$Version' no cumple el formato semántico estricto mayor.menor.parche (ej. 0.0.1 o 1.0.0)."
+        throw "La versión '$Version' no cumple el formato semántico estricto mayor.menor.parche (ej. 1.0.0 o 2.0.0)."
     }
 }
 
 function Assert-AppVersionConstant {
     # La version mostrada en Acerca de/Ajustes y en el endpoint /status sale de
-    # AppVersion.VALUE (composeApp\src\commonMain\...\AppVersion.kt). Si se
-    # desincroniza de gradle.properties, el binario announcing una version
-    # distinta de la que se empaqueta y publica.
+    # APP_VERSION (src\features\downloads\models.rs). Si se desincroniza de
+    # Cargo.toml, el binario anunciara una version distinta de la empaquetada.
     param(
         [Parameter(Mandatory)] [string]$Root,
         [Parameter(Mandatory)] [string]$Version
     )
 
-    $constantFile = Join-Path $Root "composeApp\src\commonMain\kotlin\com\biglexj\gallerydl\AppVersion.kt"
-    if (-not (Test-Path -LiteralPath $constantFile)) {
-        throw "No se encontró la constante de versión de la app: $constantFile"
+    $rustModels = Join-Path $Root "src\features\downloads\models.rs"
+    if (-not (Test-Path -LiteralPath $rustModels)) {
+        throw "No se encontró el archivo de modelos con APP_VERSION: $rustModels"
     }
 
-    $content = Get-Content -LiteralPath $constantFile -Raw -Encoding UTF8
-    $match = [regex]::Match($content, 'const\s+val\s+VALUE\s*=\s*"(\d+\.\d+\.\d+)"')
+    $content = Get-Content -LiteralPath $rustModels -Raw -Encoding UTF8
+    $match = [regex]::Match($content, 'pub\s+const\s+APP_VERSION\s*:\s*&str\s*=\s*"(\d+\.\d+\.\d+)"')
     if (-not $match.Success) {
-        throw "No se pudo leer 'const val VALUE' en $constantFile."
+        throw "No se pudo leer 'pub const APP_VERSION' en $rustModels."
     }
 
     $declared = $match.Groups[1].Value
     if ($declared -ne $Version) {
-        throw ("La versión de la app que se muestra en pantalla (AppVersion.VALUE = '$declared') " +
+        throw ("La versión de la app que se muestra en pantalla (APP_VERSION = '$declared' en models.rs) " +
                "no coincide con la versión que se empaqueta ('$Version'). " +
-               "Actualiza AppVersion.kt o gradle.properties antes de entregar.")
+               "Actualiza src\\features\\downloads\\models.rs antes de entregar.")
     }
 }
 

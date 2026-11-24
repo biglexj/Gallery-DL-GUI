@@ -1,24 +1,24 @@
 # Configuración de tareas de Gallery-DL GUI mediante Mise
-# Reutiliza el estándar común: dev, build, release, publish
+# Reutiliza el estándar común: dev, build, check, test, release, publish
 
 [tasks.dev]
 raw_args = true
-description = "Ejecutar Gallery-DL GUI en desarrollo (Compose Multiplatform / Desktop)"
+description = "Ejecutar Gallery-DL GUI en desarrollo (Rust + GPUI)"
 file = "scripts/mise-task.ts"
 
 [tasks.build]
 raw_args = true
-description = "Compilar ejecutable de escritorio sin generar instalador"
+description = "Compilar ejecutable de escritorio en modo release (Rust + GPUI)"
 file = "scripts/mise-task.ts"
 
 [tasks.check]
 raw_args = true
-description = "Compilar el código Kotlin del módulo composeApp sin generar artefactos"
+description = "Verificar la compilación Rust + GPUI sin generar artefactos"
 file = "scripts/mise-task.ts"
 
 [tasks.test]
 raw_args = true
-description = "Ejecutar las pruebas unitarias del módulo composeApp"
+description = "Ejecutar las pruebas unitarias de Rust"
 file = "scripts/mise-task.ts"
 
 [tasks.release]

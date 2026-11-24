@@ -1,8 +1,11 @@
-# Gallery-DL-GUI
+# Gallery-DL GUI
 
-Interfaz gráfica de escritorio para Windows construida con Kotlin y Compose Multiplatform. Facilita el uso del motor `gallery-dl` mediante una pantalla visual para iniciar descargas públicas, elegir la carpeta de destino, controlar la estructura de directorios y consultar el historial local.
+> [!NOTE]
+> **Ramas del repositorio:** la migración activa a **Rust + GPUI (v2.0.0)** vive en **`preview`** (con destino `main`). La edición histórica anterior en **Kotlin Multiplatform / Compose Desktop (`v1.0.1`, descontinuada)** se conserva íntegra en la rama **`v-kmp`**.
 
-Versión actual: `1.0.1`
+Interfaz gráfica nativa de escritorio para Windows construida en **Rust + GPUI**. Facilita el uso del motor `gallery-dl` mediante una interfaz acelerada por GPU con temas **Aurora** y **Clásico**, consola en vivo, historial con miniaturas locales e integración directa con la extensión de navegador.
+
+Versión en desarrollo: `2.0.0` · [Descargas y novedades](https://biglexj.com/desarrollo/gallery-dl-gui) · [Historial](RELEASE_NOTES.md) · [Hoja de ruta](ROADMAP.md) · [Licencia GPL-2.0](LICENSE)
 
 ## 📸 Capturas de Pantalla
 
@@ -10,81 +13,73 @@ Versión actual: `1.0.1`
 
 ## 📦 Descarga e instalación
 
-La versión `1.0.1` se distribuye en Windows con dos instaladores, con sus hashes publicados en `SHA256SUMS.txt`:
+El instalador oficial de Windows (`GalleryDL-GUI-Setup-X.Y.Z.exe`) se genera con **Inno Setup** (plantilla Biglex Modern 2.0) e instala por usuario en `%LOCALAPPDATA%\Programs\GalleryDL-GUI` sin elevación, junto al binario portable (`GalleryDL-GUI-Windows-X.Y.Z.exe`) y verificación en `SHA256SUMS.txt`.
 
-| Artefacto | Uso |
-| --- | --- |
-| `GalleryDL-GUI-Setup-1.0.1.exe` | **Instalador recomendado.** Generado con Inno Setup (plantilla Biglex Modern 2.0), instala por usuario en `%LOCALAPPDATA%\Programs\GalleryDL-GUI` sin elevación y actualiza la versión anterior en la misma carpeta. |
-| `GalleryDL-GUI-Windows-1.0.1.exe` | Instalador heredado de jpackage/WiX (Windows Installer), conservado por compatibilidad con las instalaciones MSI previas: instala en `%LOCALAPPDATA%\GalleryDL-GUI`. |
+Las versiones publicadas anteriores (hasta `v1.0.1`, incluyendo la guía de convivencia con el instalador heredado de jpackage/WiX) están documentadas en [`packaging/windows/MIGRATION.md`](packaging/windows/MIGRATION.md) y en [GitHub Releases](https://github.com/biglexj/Gallery-DL-GUI/releases).
 
-Ambos se publican en la [página de releasing de GitHub](https://github.com/biglexj/Gallery-DL-GUI/releases/tag/v1.0.1). También está disponible el manifiesto de WinGet (`biglexj.GalleryDLGUI`) en `packaging/winget/manifests/b/biglexj/GalleryDLGUI/1.0.1/`.
+## Estructura del proyecto
 
-Los dos instaladores conviven porque usan motores, registros y rutas de instalación distintos: el de Inno Setup en `%LOCALAPPDATA%\Programs\GalleryDL-GUI` y el de jpackage/WiX en `%LOCALAPPDATA%\GalleryDL-GUI`. La guía completa está en [`packaging/windows/MIGRATION.md`](packaging/windows/MIGRATION.md).
+```text
+Gallery-DL-GUI/
+├── src/
+│   ├── main.rs             # Entrada delgada GPUI, instancia única y bandeja
+│   ├── features/           # Dominios: downloads, updates, interception, synapse
+│   ├── platform/           # Settings, diálogo Win32, bandeja, instancia única y backdrop
+│   └── ui/                 # App, theme Aurora/Clásico, icons, components/ y modals/
+├── assets/                 # Branding canónico y tokens Aurora empaquetados (1.0.0)
+├── extension/              # Extensión de navegador Chromium (Manifest V3)
+├── packaging/              # Instalador Inno Setup y manifiestos WinGet
+├── scripts/                # Despachador Mise, empaquetado y release
+├── bin/                    # Motor gallery-dl local para desarrollo
+├── Cargo.toml              # Manifiesto principal (2.0.0, edición 2024)
+└── mise.toml               # Interfaz estándar de tareas
+```
+
+Detalle completo de módulos y contratos de ejecución en [`docs/architecture.md`](docs/architecture.md) y [`docs/runtime-contracts.md`](docs/runtime-contracts.md).
 
 ## Organización de recursos
 
-El icono canónico transparente se conserva en [`assets/branding/icons/icon-transparent.png`](assets/branding/icons/icon-transparent.png) y el icono con fondo de marca en [`assets/branding/icons/icon.png`](assets/branding/icons/icon.png). Los recursos de Compose y de la extensión son derivados para sus consumidores oficiales y deben seguir el [Asset Organization Standard](../Docs/global/architecture/asset-organization-standard.md).
-
-## Estado del proyecto
-
-Esta es una versión inicial. La compatibilidad real depende de los extractores y restricciones de cada sitio en `gallery-dl`. La aplicación no importa sesiones de navegador ni archivos de autenticación; únicamente utiliza el acceso público disponible para cada extractor.
+El icono canónico transparente se conserva en [`assets/branding/icons/icon-transparent.png`](assets/branding/icons/icon-transparent.png) y el icono con fondo de marca en [`assets/branding/icons/icon.png`](assets/branding/icons/icon.png) (`assets/branding/icons/icon.ico` para Windows PE e Inno Setup), siguiendo el [Asset Organization Standard](../Docs/global/architecture/asset-organization-standard.md).
 
 ## Funciones principales
 
-- Descarga de imágenes y galerías compatibles con `gallery-dl`.
-- Selección de carpeta de destino.
-- Estructuras de salida configurables.
-- Registro local de resultados, rutas y miniaturas.
-- Panel de actividad y cancelación del proceso activo.
+- Descarga de imágenes, álbumes y galerías compatibles con `gallery-dl`.
+- Selección de carpeta de destino mediante diálogo nativo Win32 aislado de reentrancia.
+- Cuatro modos de estructura de salida (`Sin Subcarpetas`, `Solo Carpeta de Colección`, `Autor / Colección`, `Estructura Completa`).
+- Registro local persistente en `download-history.json` con miniaturas, enlaces web y apertura de carpeta.
+- Actualizador integrado del motor `gallery-dl` desde Codeberg y comprobador SemVer de versión estable desde GitHub Releases.
+- Servidor local de intercepción (`127.0.0.1:18274`) y protocolo Aurora Synapse (`gallerydl://` y `aurora-synapse://gallerydl/`).
+- Temas **Aurora** (`#00C9B9` *Ely turquesa*) y **Clásico** en modos **Sistema**, **Claro** y **Oscuro**.
 
 ## Operación con Mise (Estándar Ecosistema)
 
-Gallery-DL GUI implementa la interfaz universal de tareas mediante Mise:
+```powershell
+mise dev
+```
 
 | Tarea | Propósito |
 |---|---|
-| `mise dev` | Ejecutar en modo desarrollo (`:composeApp:run`). |
-| `mise build` | Compilar ejecutable de escritorio (`:composeApp:packageExe`) sin generar instaladores. |
-| `mise release` | Generar instalador oficial Inno Setup en `release/` sin publicar. |
-| `mise publish` | Publicar en GitHub Releases y sincronizar ficha en Aurora (`--plan` y `--check` sin escritura). |
-
-Opciones de inspección y comprobación:
-- `--plan`: Muestra el comando y las operaciones planificadas sin ejecutar procesos ni modificar el sistema (`mise dev --plan`, `mise release --plan`, `mise publish --plan`).
-- `--check`: (para `publish`) Verifica el estado del repositorio, tags, notas y la presencia e integridad del instalador en `release/` sin publicar nada (`mise publish --check`).
-- Canal explícito `github`: `mise publish github` (omite la sincronización con la web de Aurora).
+| `mise dev` | Ejecutar Gallery-DL GUI en desarrollo (Rust + GPUI desde `src/`). |
+| `mise check` | Verificar compilación y tipos de Rust (`cargo check`). |
+| `mise test` | Ejecutar las pruebas unitarias de Cargo (`cargo test`). |
+| `mise build` | Compilar `target/release/gallery-dl-gui.exe` (`cargo build --release`). |
+| `mise release` | Generar binario portable e instalador oficial Inno Setup en `release/`. |
+| `mise publish` | Publicar en GitHub Releases y sincronizar ficha en Aurora (`--plan` y `--check` en solo lectura). |
 
 ## Requisitos de desarrollo
 
-- Windows 10 u 11.
-- JDK 17 completo, con `jpackage` incluido.
-- PowerShell.
+- Windows 10 u 11 (x64).
+- Rust toolchain estable x64 (edición 2024), Mise y Bun.
+- Inno Setup 6.6+ para compilar el instalador (`mise release`).
 
-Compilación y pruebas:
+Antes de publicar, verificar que el motor externo, `LICENSE` y `NOTICE.md` acompañen el lanzamiento respetando las condiciones de la GNU GPL v2.0.
 
-```powershell
-.\gradlew.bat :composeApp:desktopTest :composeApp:compileKotlinDesktop --console=plain --no-daemon
-```
+## Proyecto original, licencia y atribución
 
-Generación de distribuciones nativas:
+Gallery-DL-GUI utiliza como motor externo el proyecto libre [`gallery-dl`](https://github.com/mikf/gallery-dl) de Mike Fährmann (`mikf`), alojado actualmente en [Codeberg](https://codeberg.org/mikf/gallery-dl). Esta interfaz es una adaptación independiente y no oficial.
 
-```powershell
-.\gradlew.bat :composeApp:packageReleaseDistributionForCurrentOS --console=plain --no-daemon
-```
-
-Antes de publicar, se debe verificar el instalador resultante en una instalación limpia y comprobar que el motor externo, la licencia y los avisos de terceros estén incluidos. El lanzamiento también debe adjuntar `gallery-dl-1.31.7-source.zip`, o cumplir mediante otro mecanismo válido de la GPL-2.0 con la entrega del código fuente correspondiente.
-
-## Proyecto original y atribución
-
-Gallery-DL-GUI utiliza como motor externo el proyecto libre [`gallery-dl`](https://github.com/mikf/gallery-dl), creado por Mike Fährmann (`mikf`) y sus colaboradores. El desarrollo principal de `gallery-dl` se trasladó a [Codeberg](https://codeberg.org/mikf/gallery-dl).
-
-Esta interfaz es una adaptación independiente y no oficial. No sustituye, representa ni está afiliada con el proyecto original. La versión de Windows incluye actualmente `gallery-dl 1.31.7`; su [código fuente correspondiente](https://github.com/mikf/gallery-dl/tree/v1.31.7) debe acompañar toda publicación binaria según las condiciones de la GPL-2.0.
-
-## Licencia
-
-Gallery-DL-GUI se distribuye bajo la [GNU GPL v2.0](LICENSE). El motor `gallery-dl` también se distribuye bajo GPL-2.0. Consulta [NOTICE.md](NOTICE.md) para conocer la atribución, la versión integrada y los enlaces al código fuente original.
-
-Puedes utilizar, estudiar, modificar y redistribuir este proyecto respetando las condiciones de la GPL-2.0, incluidos los avisos de autoría y la disponibilidad del código fuente correspondiente.
+Distribuido bajo [GNU GPL v2.0](LICENSE). Consulta [NOTICE.md](NOTICE.md) para los avisos y fuentes de terceros.
 
 ## Uso responsable
 
-Utiliza la aplicación únicamente para descargar contenido que tengas derecho a guardar. Los sitios compatibles pueden modificar sus sistemas, exigir autenticación o bloquear descargas sin previo aviso.
+Utiliza la aplicación únicamente para descargar contenido que tengas derecho a guardar.

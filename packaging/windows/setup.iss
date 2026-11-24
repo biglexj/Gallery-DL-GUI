@@ -92,7 +92,7 @@ spanish.RunApp=Ejecutar {#MyAppName}
 [Files]
 ; Extraído explícitamente por la UI; al principio para evitar descomprimir payload solid.
 Source: "{#MyAppIcon}"; Flags: dontcopy
-; Distribucion real generada por jpackage (app-image) y preparada en staging
+; Binario nativo Rust + GPUI y recursos auxiliares preparados en staging
 ; por scripts\packaging\Build-Installer.ps1 (carpeta packaging\windows\app).
 Source: "app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

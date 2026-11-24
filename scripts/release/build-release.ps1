@@ -1,24 +1,11 @@
-# ==============================================================================
+﻿# ==============================================================================
 # build-release.ps1 - Gallery-DL-GUI
 # Script Oficial de Compilación, Empaquetado y Publicación de Release
-# Ecosistema Biglex (basado en la plantilla oficial de Core-Docs)
+# Ecosistema Biglex (basado en la plantilla oficial de Docs)
 # ------------------------------------------------------------------------------
-# COPIA VERSIONADA del flujo de release.
-#
-# La ruta histórica scripts\build\build-release.ps1 está EXCLUIDA de git por la
-# regla preexistente "**/build/" del .gitignore (collide con las carpetas de
-# salida de Gradle). Por eso este script vive en scripts\release\, que sí está
-# versionado: es el punto de integración real y el único que sobrevive a un
-# commit.
-#
-# Novedad de esta copia respecto a la de scripts\build\: integra el instalador
-# Inno Setup (Biglex Modern 2.0) generado por scripts\packaging\Build-Installer.ps1
-# —artefacto, checksums, assets de GitHub Releases y manifiesto WinGet con
-# InstallerType "inno"—. Ver packaging\windows\MIGRATION.md.
-#
 # Uso:
 #   .\scripts\release\build-release.ps1
-#   .\scripts\release\build-release.ps1 -Version 1.0.1 -LocalOnly
+#   .\scripts\release\build-release.ps1 -Version 2.0.0 -LocalOnly
 # ==============================================================================
 
 param(
@@ -37,23 +24,19 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 
 $repository = "biglexj/Gallery-DL-GUI"
 $appName = "GalleryDL-GUI"
-$propertiesPath = Join-Path $root "gradle.properties"
+$cargoTomlPath = Join-Path $root "Cargo.toml"
 $releaseNotesPath = Join-Path $root $ReleaseNotesFile
 
-if (-not (Test-Path -LiteralPath $propertiesPath)) {
-    throw "No se encontró el archivo de propiedades: $propertiesPath"
+if (-not (Test-Path -LiteralPath $cargoTomlPath)) {
+    throw "No se encontró Cargo.toml en $cargoTomlPath."
 }
 
-$properties = Get-Content -LiteralPath $propertiesPath -Raw -Encoding UTF8
-$versionMatch = [regex]::Match($properties, '(?m)^gallerydlgui\.versionName=(\d+\.\d+\.\d+)$')
-$codeMatch = [regex]::Match($properties, '(?m)^gallerydlgui\.versionCode=(\d+)$')
-
-if (-not $versionMatch.Success -or -not $codeMatch.Success) {
-    throw "No se pudo leer la versión/código en $propertiesPath."
+$cargoContent = Get-Content -LiteralPath $cargoTomlPath -Raw -Encoding UTF8
+$vMatch = [regex]::Match($cargoContent, '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"')
+if (-not $vMatch.Success) {
+    throw "No se pudo leer la versión SemVer en Cargo.toml."
 }
-
-$currentVersion = $versionMatch.Groups[1].Value
-$newCode = [int]$codeMatch.Groups[1].Value
+$currentVersion = $vMatch.Groups[1].Value
 
 if (-not $Version) { $Version = $currentVersion }
 Assert-SemanticVersion $Version
@@ -69,31 +52,31 @@ $tag = "v$Version"
 $output = Join-Path $root "release"
 if (-not $LocalOnly) { Assert-PublishPreflight -Root $root -Repository $repository -Tag $tag }
 
-# Actualizar propiedades si cambia la versión
+# Actualizar Cargo.toml si cambia la versión
 if ($Version -ne $currentVersion) {
-    $newCode++
-    $properties = $properties `
-        -replace '(?m)^(gallerydlgui\.versionName=)\d+\.\d+\.\d+$', "`${1}$Version" `
-        -replace '(?m)^(gallerydlgui\.versionCode=)\d+$', "`${1}$newCode"
-    Set-Content -LiteralPath $propertiesPath -Value $properties -Encoding UTF8 -NoNewline
+    $cargoContent = $cargoContent -replace '(?m)^version\s*=\s*"\d+\.\d+\.\d+"', "version = `"$Version`""
+    Set-Content -LiteralPath $cargoTomlPath -Value $cargoContent -Encoding UTF8 -NoNewline
 }
 
 # La version visible en la app (Acerca de/Ajustes y endpoint /status) debe
 # coincidir con la que se empaqueta y se publica.
 Assert-AppVersionConstant -Root $root -Version $Version
 
-$jdk = Get-FullJdk
 $signTool = if ($SkipSigning) { $null } else { Get-WindowsSdkTool "signtool.exe" }
-$env:JAVA_HOME = $jdk
 
-# Compilación con Gradle (Distribución unificada en un solo binario .exe)
-if (-not $SkipBuild) {
-    $tasks = @(
-        ":composeApp:createDistributable",
-        ":composeApp:packageExe"
-    )
-    if (-not $SkipTests) { $tasks = @(":composeApp:desktopTest") + $tasks }
-    Invoke-Checked (Join-Path $root "gradlew.bat") (@("-Dorg.gradle.java.home=$jdk") + $tasks)
+# Compilación Rust + GPUI
+Push-Location $root
+try {
+    if (-not $SkipTests) {
+        Write-Host "Ejecutando pruebas unitarias de Rust..." -ForegroundColor Cyan
+        Invoke-Checked "cargo" @("test", "--locked")
+    }
+    if (-not $SkipBuild) {
+        Write-Host "Compilando ejecutable nativo Rust + GPUI (--release)..." -ForegroundColor Cyan
+        Invoke-Checked "cargo" @("build", "--release", "--locked")
+    }
+} finally {
+    Pop-Location
 }
 
 # Limpieza del directorio release/
@@ -115,9 +98,9 @@ try {
     throw "No se puede limpiar '$lockedPath': está bloqueado por $lockDescription. Cierra la aplicación e reintenta."
 }
 
-# Copiar binario único ejecutable
+# Copiar binario único ejecutable portable
 $exe = Join-Path $output "$appName-Windows-$Version.exe"
-Copy-Item -LiteralPath (Join-Path $root "composeApp\build\compose\binaries\main\exe\$appName-$Version.exe") -Destination $exe
+Copy-Item -LiteralPath (Join-Path $root "target\release\gallery-dl-gui.exe") -Destination $exe -Force
 (Get-Item -LiteralPath $exe).IsReadOnly = $false
 
 # Firma Authenticode si existe certificado
@@ -129,10 +112,7 @@ if (-not $SkipSigning) {
     }
 }
 
-# Instalador moderno Inno Setup (plantilla Biglex Modern 2.0).
-# Reutiliza la distribucion ya generada por Gradle (app-image de jpackage).
-# Se invoca con parametros CON NOMBRE: Invoke-Checked solo acepta listas
-# posicionales (splat de array), y "-Version" llegaria como valor de $Version.
+# Instalador moderno Inno Setup (plantilla Biglex Modern 2.0)
 $installer = Join-Path $output "$appName-Setup-$Version.exe"
 $installerScript = Join-Path $root "scripts\packaging\Build-Installer.ps1"
 $installerParams = @{
@@ -155,10 +135,6 @@ foreach ($artifact in $publishedArtifacts) {
 }
 
 # Generar checksums SHA256
-# Se escribe como UTF-8 sin BOM y con saltos LF (no CRLF): el archivo se
-# publica como asset y se verifica con `sha256sum -c`, que con CRLF falla con
-# "No such file or directory" porque el \r se cuela en el nombre. El formato
-# (hash en minusculas, dos espacios, nombre) es el estandar de GNU coreutils.
 $hashPath = Join-Path $output "SHA256SUMS.txt"
 $hashLines = @(
     $publishedArtifacts |
@@ -196,10 +172,6 @@ ManifestVersion: 1.10.0
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
 PackageIdentifier: biglexj.GalleryDLGUI
 PackageVersion: $Version
-# Instalador Inno Setup (Biglex Modern 2.0). El tipo "inno" del esquema de
-# WinGet permite que el agente aplique los interruptores propios de Inno
-# Setup; el tipo generico "exe" tambien es valido pero exige declarar los
-# interruptores a mano. Ver packaging\windows\MIGRATION.md.
 InstallerType: inno
 Scope: user
 InstallModes:

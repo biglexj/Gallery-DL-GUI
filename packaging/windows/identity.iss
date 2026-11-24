@@ -13,11 +13,11 @@
 #ifndef MyAppDirectory
   #define MyAppDirectory "GalleryDL-GUI"
 #endif
-; Lanzador real generado por jpackage dentro del app-image.
+; Ejecutable nativo compilado (Rust + GPUI) en staging.
 #ifndef MyAppExe
   #define MyAppExe "GalleryDL-GUI.exe"
 #endif
-; Icono oficial transparente de la app (composeApp\src\desktopMain\resources).
+; Icono oficial transparente de la app (assets\branding\icons\icon.ico).
 #ifndef MyAppIcon
   #define MyAppIcon "icon.ico"
 #endif

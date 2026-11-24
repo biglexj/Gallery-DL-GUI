@@ -1,18 +1,18 @@
-# ==============================================================================
+﻿# ==============================================================================
 # Build-Installer.ps1 - Gallery-DL-GUI
 # Genera el instalador de Windows con Inno Setup usando la plantilla compartida
 # "Biglex Modern 2.0" (Scripts\tools\inno). El repositorio queda autocontenido:
 # packaging\windows\setup.iss, BiglexModernUI.iss, identity.iss y version.iss.
 #
 # Pasos:
-#   1. Regenera packaging\windows\version.iss con la version real.
-#   2. Genera la distribucion de la app (app-image de jpackage) y la deja
-#      preparada en staging: packaging\windows\app\.
+#   1. Regenera packaging\windows\version.iss con la version real de Cargo.toml.
+#   2. Compila el binario nativo Rust + GPUI (--release) y lo prepara en staging
+#      (packaging\windows\app\) junto a bin\gallery-dl.exe si está presente.
 #   3. Compila setup.iss con ISCC.exe y deja el instalador en release\.
 #
 # Uso:
 #   .\scripts\packaging\Build-Installer.ps1
-#   .\scripts\packaging\Build-Installer.ps1 -Version 1.0.1 -SkipBuild
+#   .\scripts\packaging\Build-Installer.ps1 -Version 2.0.0 -SkipBuild
 # ==============================================================================
 
 param(
@@ -37,11 +37,9 @@ $packagingDir = Join-Path $root "packaging\windows"
 $stagingDir = Join-Path $packagingDir "app"
 $versionIss = Join-Path $packagingDir "version.iss"
 $setupIss = Join-Path $packagingDir "setup.iss"
-$propertiesPath = Join-Path $root "gradle.properties"
+$cargoTomlPath = Join-Path $root "Cargo.toml"
 
 # --- Localizador de ISCC -----------------------------------------------------
-# Localiza ISCC.exe sin rutas absolutas: primero la copia del workspace,
-# subiendo desde este script; despues el PATH del sistema.
 function Resolve-Iscc {
     $dir = $PSScriptRoot
     for ($i = 0; $i -lt 8; $i++) {
@@ -68,9 +66,6 @@ function Write-Fail {
 }
 
 # --- Invariantes de empaquetado (validador compartido) ---------------------
-# La plantilla visual y el arranque post-instalacion son fuente unica del
-# workspace. Si un .iss editado a mano o copiado de otra app los rompe, el
-# instalador sale mal, asi que el validador compartido aborta el build.
 function Resolve-SharedInnoTool {
     param([string]$Relative)
     $dir = $PSScriptRoot
@@ -93,7 +88,6 @@ function Assert-PackagingInvariants {
         return
     }
 
-    # Plantilla visual con fuente unica: el repo guarda lo que se compilo.
     $sharedUi = Join-Path $sharedDir 'BiglexModernUI.iss'
     $localUi = Join-Path $PackagingDir 'BiglexModernUI.iss'
     if ((Test-Path -LiteralPath $sharedUi) -and (Test-Path -LiteralPath $localUi)) {
@@ -123,13 +117,6 @@ function Assert-PackagingInvariants {
 }
 
 # --- Candado anti-build-obsoleto -------------------------------------------
-# Si el artefacto que se empaqueta es mas viejo que el codigo fuente, el
-# instalador queda "recien compilado" pero lleva dentro una app vieja.
-# Regla de Core: Docs/global/architecture/command-scripts-standard.md,
-# principio 2.
-# SHA-256 con la API de .NET en lugar de Get-FileHash: ese cmdlet no esta
-# disponible en el modulo Microsoft.PowerShell.Utility cuando `powershell` se
-# invoca con -NoProfile, que es como lo llama el pipeline de release.
 function Get-Sha256Hex {
     param([Parameter(Mandatory)][string]$LiteralPath)
     $algo = [System.Security.Cryptography.SHA256]::Create()
@@ -179,9 +166,11 @@ function Assert-BuildFresh {
     }
     $watch = @($SourceRoots)
     $watch += @(
-        (Join-Path $AppRoot 'gradle.properties'),
-        (Join-Path $AppRoot 'build.gradle.kts'),
-        (Join-Path $AppRoot 'settings.gradle.kts')
+        (Join-Path $AppRoot 'Cargo.toml'),
+        (Join-Path $AppRoot 'Cargo.lock'),
+        (Join-Path $AppRoot 'build.rs'),
+        (Join-Path $AppRoot 'app.rc'),
+        (Join-Path $AppRoot 'assets')
     )
     $newest = Get-NewestWriteTime -Paths $watch
     if (-not $newest.Time) { return }
@@ -204,12 +193,15 @@ function Assert-BuildFresh {
 if (-not (Test-Path -LiteralPath $setupIss)) {
     throw "No se encontro el script de Inno Setup: $setupIss"
 }
+if (-not (Test-Path -LiteralPath $cargoTomlPath)) {
+    throw "No se encontro Cargo.toml en $cargoTomlPath"
+}
 
 # --- Version ----------------------------------------------------------------
-$properties = Get-Content -LiteralPath $propertiesPath -Raw -Encoding UTF8
-$versionMatch = [regex]::Match($properties, '(?m)^gallerydlgui\.versionName=(\d+\.\d+\.\d+)$')
+$cargoContent = Get-Content -LiteralPath $cargoTomlPath -Raw -Encoding UTF8
+$versionMatch = [regex]::Match($cargoContent, '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"')
 if (-not $versionMatch.Success) {
-    throw "No se pudo leer gallerydlgui.versionName en $propertiesPath."
+    throw "No se pudo leer la versión SemVer en $cargoTomlPath."
 }
 if (-not $Version) { $Version = $versionMatch.Groups[1].Value }
 Assert-SemanticVersion $Version
@@ -227,47 +219,40 @@ $versionContent = @"
 [IO.File]::WriteAllText($versionIss, ($versionContent -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($true)))
 Write-Host "version.iss regenerado con la version $Version" -ForegroundColor Cyan
 
-# --- 2) Distribucion de la app (app-image de jpackage) ----------------------
-$appImageRoot = Join-Path $root "composeApp\build\compose\binaries\main\app"
+# --- 2) Distribucion de la app (Nativo Rust + GPUI) -------------------------
+$nativeExe = Join-Path $root "target\release\gallery-dl-gui.exe"
 
 if (-not $SkipBuild) {
-    $jdk = Get-FullJdk
-    $env:JAVA_HOME = $jdk
-    Write-Host "Compilando la distribucion de la app con JDK $jdk" -ForegroundColor Cyan
-    Invoke-Checked (Join-Path $root "gradlew.bat") (@("-Dorg.gradle.java.home=$jdk") + @(":composeApp:createDistributable"))
+    Write-Host "Compilando ejecutable nativo Rust + GPUI (--release)..." -ForegroundColor Cyan
+    Push-Location $root
+    try {
+        Invoke-Checked "cargo" @("build", "--release", "--locked")
+    } finally {
+        Pop-Location
+    }
 }
 
-if (-not (Test-Path -LiteralPath $appImageRoot)) {
-    throw "No se encontro la distribucion de la app en $appImageRoot. Ejecuta el build sin -SkipBuild."
+if (-not (Test-Path -LiteralPath $nativeExe)) {
+    throw "No se encontro el binario nativo en $nativeExe. Ejecuta el build sin -SkipBuild."
 }
 
-# El app-image de jpackage vive en una carpeta con el nombre del paquete.
-$appImage = Get-ChildItem -LiteralPath $appImageRoot -Directory |
-    Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "app") } |
-    Select-Object -First 1
-if (-not $appImage) {
-    throw "El app-image de jpackage no contiene la carpeta 'app': $appImageRoot"
-}
-Write-Host "App-image: $($appImage.FullName)" -ForegroundColor Cyan
+$sourceRoots = @(Join-Path $root "src")
+Assert-BuildFresh -Artifacts @($nativeExe) -AppRoot $root -SourceRoots $sourceRoots -Force:$ForceStale
 
-# Candado anti-build-obsoleto: el app-image se empaqueta tal cual, asi que un
-# -SkipBuild sobre codigo nuevo produciria un instalador "nuevo" con la app vieja.
-# jpackage nombra el ejecutable como la carpeta del app-image (<Paquete>.exe).
-$appExe = Join-Path $appImage.FullName "$($appImage.Name).exe"
-if (-not (Test-Path -LiteralPath $appExe)) {
-    $foundExe = Get-ChildItem -LiteralPath $appImage.FullName -File -Filter '*.exe' -ErrorAction SilentlyContinue |
-        Select-Object -First 1
-    if ($foundExe) { $appExe = $foundExe.FullName }
-}
-$sourceRoots = @(Join-Path $root "composeApp\src")
-Assert-BuildFresh -Artifacts @($appExe) -AppRoot $root -SourceRoots $sourceRoots -Force:$ForceStale
-
-# Staging: el script de Inno toma el payload de packaging\windows\app.
+# Staging: packaging\windows\app
 if (Test-Path -LiteralPath $stagingDir) {
     Remove-Item -LiteralPath $stagingDir -Recurse -Force
 }
 New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null
-Copy-Item -Path (Join-Path $appImage.FullName "*") -Destination $stagingDir -Recurse -Force
+Copy-Item -LiteralPath $nativeExe -Destination (Join-Path $stagingDir "GalleryDL-GUI.exe") -Force
+
+# Incluir motor empaquetado si existe en bin/
+$bundledBin = Join-Path $root "bin\gallery-dl.exe"
+if (Test-Path -LiteralPath $bundledBin) {
+    $stagedBin = Join-Path $stagingDir "bin"
+    New-Item -ItemType Directory -Path $stagedBin -Force | Out-Null
+    Copy-Item -LiteralPath $bundledBin -Destination (Join-Path $stagedBin "gallery-dl.exe") -Force
+}
 
 $stagedFiles = @(Get-ChildItem -LiteralPath $stagingDir -Recurse -File)
 if ($stagedFiles.Count -eq 0) {

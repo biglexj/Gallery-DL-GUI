@@ -11,5 +11,4 @@ El estándar compartido está en [Docs/features/feedback-center/feedback_center.
 
 ## Canal vigente de Gallery-DL GUI
 
-- Mientras el centro de feedback centralizado no esté integrado, el botón de la interfaz enlaza a `https://github.com/biglexj/Gallery-DL-GUI/issues` con la etiqueta «Enviar Feedback / Reportar Error 💬».
-- Los parámetros de contexto (`app`, `version`, `os`, `type`) que el centro centralizado recibirá se documentan en el estándar de Core; Gallery-DL GUI no los envía todavía.
+- Mientras el centro de feedback centralizado no esté integrado, la tarjeta «Apoyo y comunidad» del modal «Acerca de» expone el botón `Reportar un problema` dirigido directamente a `https://github.com/biglexj/Gallery-DL-GUI/issues`.

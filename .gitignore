@@ -1,14 +1,9 @@
+# Rust / Cargo
+/target/
+**/target/
 
-# Gradle y Kotlin
-.gradle/
-.kotlin/
-**/build/
-/build/
-
-# IDE y configuración local
-.idea/
-*.iml
-local.properties
+# IDE y editor
+.vscode/
 
 # Archivos temporales de agentes y pruebas manuales
 /test/

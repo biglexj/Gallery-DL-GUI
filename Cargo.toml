@@ -1,0 +1,38 @@
+[package]
+name = "gallery-dl-gui"
+version = "2.0.0"
+edition = "2024"
+publish = false
+license = "GPL-2.0-only"
+description = "Gallery-DL GUI — Descargador de galerías de imágenes rápido y flexible (Rust + GPUI)"
+
+[dependencies]
+anyhow = "1"
+gpui = "=0.2.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+semver = "1"
+zed-reqwest = { version = "0.12.15-zed", default-features = false, features = ["blocking", "rustls-tls"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+raw-window-handle = "0.6"
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+embed-resource = "3.0"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+strip = true

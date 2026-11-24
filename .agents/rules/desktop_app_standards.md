@@ -17,5 +17,5 @@ Fuentes canónicas:
 
 ## Decisiones de Gallery-DL GUI
 
-- Gallery-DL GUI **sí** aplica instancia única: permanece residente en la bandeja del sistema mientras hay descargas en curso.
-- El bloqueo de instancia tiene **bypass en desarrollo**: la aplicación comprueba `System.getProperty("gallerydlgui.dev") == "true"`, inyectada en los `jvmArgs` de Gradle en `build.gradle.kts`, y devuelve el control sin bloquear ni terminar el proceso. En desarrollo el bloqueo tampoco interfiere con la instalación estable.
+- Gallery-DL GUI **sí** aplica instancia única (`src/platform/single_instance.rs`): en producción escucha en `127.0.0.1:18275` y permanece residente en la bandeja del sistema (`src/platform/tray.rs`).
+- En desarrollo (`is_dev_mode()` cuando `GALLERYDL_DEV=true`, ejecuta bajo Cargo o desde `target/debug/`) utiliza puertos aislados (`18284` HTTP y `18285` lock) y permite arrancar sin interferir con la instalación estable del usuario.

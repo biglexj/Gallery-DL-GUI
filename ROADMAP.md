@@ -8,20 +8,20 @@ Plan de trabajo, objetivos de producto y hoja de ruta estratégica del proyecto.
 
 ## 🔴 Pendientes activos
 
-*No hay pendientes activos inmediatos. Versión v1.0.1 consolidada y publicada.*
+- [ ] **v2.0.0 — Consolidación y validación visual en Rust + GPUI (`preview`)**: separación limpia respecto a `v-kmp` (Kotlin Multiplatform 1.0.1), arquitectura modular en raíz (`src/features/`, `src/platform/`, `src/ui/{components,modals}` al estilo Prisma Upscaler), tema **Aurora** + **Clásico**, modales independientes con backdrop desenfocado y comprobador de actualizaciones. Pendiente de verificación visual final y autorización de lanzamiento hacia `main`. Ver proceso: [2026-11-17_migracion_rust_gpui](file:///d:/Proyectos/biglexj/Gallery-DL-GUI/process/active/2026-11-17_migracion_rust_gpui/PLAN.md).
 
 ---
 
 ## 🟡 Intermedio (Prioridad Media/Baja)
 
 - [ ] Soporte para descarga masiva de listas de URLs desde archivos de texto o portapapeles en lote.
-- [ ] Soporte multiplataforma ampliado (Linux / macOS / Android nativo).
+- [ ] Soporte multiplataforma ampliado (Linux / macOS).
 
 ---
 
 ## ⚪ Descartado / En Pausa
 
-- ⏸️ Migración completa a Tauri (Descartada tras análisis comparativo en favor de Kotlin Multiplatform).
+- ⏸️ Migración a Tauri (Descartada tras evaluación comparativa; la edición 1.0.x en Kotlin Multiplatform se conserva en la rama histórica `v-kmp`).
 
 ---
 

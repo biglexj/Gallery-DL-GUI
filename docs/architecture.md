@@ -1,26 +1,24 @@
 # Arquitectura de Gallery-DL GUI
 
-Estructura real del repositorio y ubicación de cada pieza. Este documento sustituye al árbol genérico de Core para stacks web: Gallery-DL GUI es una aplicación de escritorio Kotlin Multiplatform y **no** usa `frontend/`, `backend/` ni `src/` en la raíz.
+Estructura real del repositorio y ubicación de cada pieza en **Rust + GPUI** (`preview` / `2.0.0`), organizada en tres capas siguiendo la referencia de Prisma Upscaler (`Docs/stacks/rust/gpui-desktop-baseline.md`). La edición histórica anterior en Kotlin Multiplatform (`1.0.1`) se conserva en la rama **`v-kmp`**.
 
 ## Raíz del repositorio
 
 ```text
 Gallery-DL-GUI/
-├── .agents/rules/          # Entrada de instrucciones del agente (base.md + perfiles y referencias)
-├── composeApp/             # Módulo Gradle de la aplicación (Kotlin Multiplatform)
+├── .agents/rules/          # Instrucciones locales del agente (puentes a Core + mapa real)
+├── src/                    # Código fuente nativo en Rust + GPUI (3 capas estrictas)
+├── assets/                 # Recursos canónicos (iconos, tokens Aurora 1.0.0 y capturas)
 ├── extension/              # Extensión de navegador Chromium (Manifest V3)
 ├── packaging/              # Instalador Inno Setup y manifiestos WinGet
-├── scripts/                # Scripts de build, empaquetado y release
-├── assets/                 # Recursos canónicos de marca (iconos, capturas)
+├── scripts/                # Despachador Mise, empaquetado Windows y release
 ├── bin/                    # Motor gallery-dl usado en desarrollo
-├── docs/                   # Documentación técnica del proyecto
-├── process/                # Procesos planificados (active / completed / archive)
-├── gradle/                 # Wrapper y catálogo de dependencias
-├── gradlew, gradlew.bat    # Wrappers técnicos del stack (se conservan)
-├── mise.toml               # Interfaz de comandos del proyecto
-├── build.gradle.kts        # Plugins y alias de tareas Gradle de nivel raíz
-├── settings.gradle.kts     # Includes de módulos Gradle
-├── gradle.properties       # Versión de la aplicación y flags de Gradle
+├── docs/                   # Documentación técnica y contratos locales
+├── process/                # Procesos planificados (active / completed)
+├── Cargo.toml              # Manifiesto Cargo en raíz (2.0.0, edición 2024, perfiles optimizados)
+├── Cargo.lock              # Lockfile determinista de dependencias Rust
+├── build.rs, app.rc        # Incrustación del recurso de icono Win32
+├── mise.toml               # Interfaz de comandos Mise (dev, build, check, test, release, publish)
 ├── README.md               # Documentación pública
 ├── ROADMAP.md              # Hoja de ruta de producto
 ├── RELEASE_NOTES.md        # Historial técnico por versión
@@ -29,51 +27,63 @@ Gallery-DL-GUI/
 └── GalleryDLGUI_Dev_Certificate.pfx
 ```
 
-## Módulo `composeApp`
-
-Código de la aplicación, organizado por destino y por semántica de carpet:
+## Estructura modular de `src/` (3 capas)
 
 ```text
-composeApp/src/
-├── commonMain/kotlin/com/biglexj/gallerydl/
-│   ├── App.kt                      # Composición raíz de la interfaz
-│   ├── AppVersion.kt               # Versión visible en pantalla (AppVersion.VALUE)
-│   ├── features/
-│   │   ├── DownloadFeature/        # Pantalla de descarga, ajustes e historial
-│   │   └── synapse/                # Contrato de sobres del protocolo Aurora Synapse
-│   ├── shared/components/          # Componentes transversales (ThemeModeButton)
-│   ├── theme/                      # Tema Material 3 Expressive
-│   └── utils/                      # Utilidades de formato e imagen
-├── desktopMain/kotlin/com/biglexj/gallerydl/
-│   ├── Main.kt                     # Arranque, estado global y ciclo de vida
-│   └── platform/                   # Integración con Windows
-│       ├── AppSettings.kt          # Preferencias persistentes
-│       ├── DesktopDownloadService.kt
-│       ├── DirectoryChooser.kt
-│       ├── Downloader.kt           # Localización del motor gallery-dl
-│       ├── EngineUpdateService.kt  # Actualización del motor desde Codeberg
-│       ├── InterceptionServer.kt   # Servidor local de la extensión
-│       ├── ModernTrayManager.kt    # Bandeja del sistema
-│       ├── SingleInstanceLock.kt   # Instancia única y reactivación
-│       └── synapse/                # URI, cliente saliente y registro de protocolo
-└── desktopTest/kotlin/…            # Pruebas de escritorio (JUnit)
+src/
+├── main.rs                         # Entrada delgada: instancia única, registro, servidor, bandeja y GPUI
+├── features/                       # Lógica de negocio, modelos y servicios por dominio
+│   ├── mod.rs
+│   ├── downloads/
+│   │   ├── mod.rs
+│   │   ├── models.rs               # APP_VERSION ("2.0.0"), DirectoryStructure, DownloadHistoryItem
+│   │   └── downloader.rs           # Resolución jerárquica de gallery-dl.exe y ejecución asíncrona
+│   ├── updates/
+│   │   ├── mod.rs
+│   │   ├── app_updater.rs          # Consulta SemVer de releases estables en GitHub Releases
+│   │   └── engine_updater.rs       # Actualización atómica del motor desde Codeberg
+│   ├── interception/
+│   │   ├── mod.rs
+│   │   └── server.rs               # Servidor HTTP local (18274 prod / 18284 dev) para la extensión
+│   └── synapse/
+│       ├── mod.rs
+│       └── protocol.rs             # Parser Aurora Synapse y registro HKCU gallerydl://
+├── platform/                       # Adaptadores del sistema operativo
+│   ├── mod.rs
+│   ├── settings.rs                 # Preferencias (%APPDATA%), historial JSON, autorun y diálogos Win32
+│   ├── single_instance.rs          # Bloqueo TCP (18275 prod / 18285 dev) y transferencia de intents
+│   ├── tray.rs                     # Icono y menú contextual nativo Win32 Shell_NotifyIconW
+│   └── modal_backdrop.rs           # Captura de cliente y desenfoque en RAM para modales
+└── ui/                             # Capa de presentación GPUI
+    ├── mod.rs                      # Submódulos UI y helper de fondo modal desenfocado (velo 70 %)
+    ├── app.rs                      # Estado raíz GalleryDlApp, ciclo de eventos y Render principal
+    ├── theme.rs                    # Paletas Aurora (#00C9B9) y Clásico; modos Sistema/Claro/Oscuro
+    ├── icons.rs                    # Vectores Material Design / marca embebidos (AssetSource)
+    ├── components/                 # Tarjetas, cabecera y controles reutilizables
+    │   ├── mod.rs
+    │   ├── controls.rs             # switch_control, chip_button y toast de actualización
+    │   ├── header.rs               # Cabecera con selector de modo, Acerca de y Ajustes
+    │   ├── download_card.rs        # Tarjeta de URL, destino, estructura de carpetas y progreso
+    │   ├── logs_card.rs            # Consola monoespaciada con coloración semántica
+    │   └── history_card.rs         # Historial de descargas y filas con miniatura local
+    └── modals/                     # Diálogos modales independientes (sin pestañas internas)
+        ├── mod.rs                  # DialogTab y marco común de diálogo con backdrop desenfocado
+        ├── settings_modal.rs       # Ajustes: tema, modo, arranque, bandeja, cookies y motor
+        └── about_modal.rs          # Acerca de: identidad, actualizaciones, apoyo oficial y licencias
 ```
 
-Convención de nombres: archivos y clases en `PascalCase`, funciones y variables en `camelCase`, constantes en `SCREAMING_SNAKE_CASE`. Los componentes de interfaz se extraen a subcomponentes cuando un archivo se acerca al límite de crecimiento acordado (≈800 líneas preferidas, 1.200 como máximo absoluto).
+Todos los módulos fuente se mantienen por debajo de 800 líneas (límite máximo de Core: 1 200 líneas).
 
-## Códigos de terceros
+## Códigos de terceros y marca
 
-- **Motor `gallery-dl`**: se distribuye junto a la aplicación (`bin/gallery-dl.exe` en desarrollo; recursos empaquetados `bin/` en la distribución). Sus licences y atribuciones están en `NOTICE.md`.
-- **Plantilla de instalador**: la plantilla visual «Biglex Modern 2.0» y el validador de invariantes viven en `Scripts\tools\inno` del workspace. `packaging/windows/` guarda la copia que el repositorio usa para compilar de forma autocontenida.
-
-## Recursos de marca
-
-`assets/branding/icons/icon-transparent.png` es el icono canónico transparente; `assets/branding/icons/icon.png` es la variante con fondo de marca. Los recursos de Compose y de la extensión son derivados para sus consumidores oficiales y deben seguir el [Asset Organization Standard](../../Docs/global/architecture/asset-organization-standard.md).
+- **Motor `gallery-dl`**: se distribuye junto a la aplicación (`bin/gallery-dl.exe`). Sus licencias y atribuciones viven en `NOTICE.md`.
+- **Tokens Aurora**: copia literal de Core (`1.0.0`) empaquetada en `assets/tokens/biglex-app-base.json` y validada por `aurora_matches_vendored_tokens`.
+- **Branding**: `assets/branding/icons/icon-transparent.png`, `assets/branding/icons/icon.ico`, `assets/branding/icons/icon.png` y `assets/branding/icons/biglexj-symbol-white.svg`.
+- **Plantilla de instalador**: «Biglex Modern 2.0» en `packaging/windows/` (Inno Setup 6.6+), empaquetando el binario nativo sin JRE.
 
 ## Convenciones de carpetas especiales
 
-- `process/` — trabajos planificados, con ciclo `PLAN.md` → `TASKS.md` → `VALIDATION.md` → `APPROVAL.md`.
-- `docs/` — documentación técnica del proyecto (esta carpeta).
-- `scripts/` — scripts de implementación, organizados por propósito.
-- `temp/`, `scratch/` y `test/` — carpetas de trabajo temporal, ignoradas por Git. `test/` y `plan/` **no existen**: los planes viven en `process/`.
-- `release/` — artefactos generados por `mise release`; ignorada por Git.
+- `process/` — trabajos planificados (`PLAN.md` → `TASKS.md` → `VALIDATION.md` → `APPROVAL.md`).
+- `docs/` — contratos específicos de Gallery-DL GUI.
+- `scripts/` — despachador Mise (`mise-task.ts`), empaquetado (`packaging/`) y release (`release/`).
+- `temp/`, `scratch/`, `release/`, `target/` — trabajo temporal y artefactos compilados ignorados por Git.
