@@ -1,7 +1,7 @@
 # Gallery-DL GUI
 
 > [!NOTE]
-> **Ramas del repositorio:** la migración activa a **Rust + GPUI (v2.0.0)** vive en **`preview`** (con destino `main`). La edición histórica anterior en **Kotlin Multiplatform / Compose Desktop (`v1.0.1`, descontinuada)** se conserva íntegra en la rama **`v-kmp`**.
+> **Ramas del repositorio:** la nueva versión **Rust + GPUI (v2.0.0)** vive en **`main`**. La edición histórica anterior en **Kotlin Multiplatform / Compose Desktop (`v1.0.1`, descontinuada)** se conserva íntegra y congelada en la rama **`v-kmp`**.
 
 Interfaz gráfica nativa de escritorio para Windows construida en **Rust + GPUI**. Facilita el uso del motor `gallery-dl` mediante una interfaz acelerada por GPU con temas **Aurora** y **Clásico**, consola en vivo, historial con miniaturas locales e integración directa con la extensión de navegador.
 

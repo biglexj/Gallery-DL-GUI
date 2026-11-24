@@ -1,6 +1,6 @@
 # Arquitectura de Gallery-DL GUI
 
-Estructura real del repositorio y ubicación de cada pieza en **Rust + GPUI** (`preview` / `2.0.0`), organizada en tres capas siguiendo la referencia de Prisma Upscaler (`Docs/stacks/rust/gpui-desktop-baseline.md`). La edición histórica anterior en Kotlin Multiplatform (`1.0.1`) se conserva en la rama **`v-kmp`**.
+Estructura real del repositorio y ubicación de cada pieza en **Rust + GPUI** (`main` / `2.0.0`), organizada en tres capas siguiendo la referencia de Prisma Upscaler (`Docs/stacks/rust/gpui-desktop-baseline.md`). La edición histórica anterior en Kotlin Multiplatform (`1.0.1`) se conserva congelada en la rama **`v-kmp`**.
 
 ## Raíz del repositorio
 
