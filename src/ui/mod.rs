@@ -6,11 +6,11 @@ pub mod icons;
 pub mod modals;
 pub mod theme;
 
-use gpui::{Div, Image, ObjectFit, ParentElement, Styled, StyledImage, div, img, rgba};
+use gpui::{Div, ObjectFit, ParentElement, RenderImage, Styled, StyledImage, div, img, rgba};
 use std::sync::Arc;
 
 /// Renderiza el fondo desenfocado de la ventana con velo al 70 % de opacidad.
-pub fn modal_backdrop_layer(imagen: Option<&Arc<Image>>, palette: &theme::Palette) -> Div {
+pub fn modal_backdrop_layer(imagen: Option<&Arc<RenderImage>>, palette: &theme::Palette) -> Div {
     div()
         .absolute()
         .inset_0()

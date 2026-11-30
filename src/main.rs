@@ -9,8 +9,8 @@ use features::{
     synapse::protocol::{SynapseAction, SynapseUriParser, register_protocol_if_windows},
 };
 use gpui::{
-    App, AppContext, Application, Bounds, KeyBinding, SharedString, TitlebarOptions, WindowBounds,
-    WindowOptions, actions, px, size,
+    App, AppContext, Application, KeyBinding, SharedString, TitlebarOptions, WindowOptions, actions,
+    px, size,
 };
 use platform::{
     settings::AppSettings,
@@ -90,19 +90,23 @@ fn main() {
             })
             .detach();
 
-            let bounds = Bounds::centered(
-                None,
-                size(
-                    px(settings.window_width.clamp(800, 3840) as f32),
-                    px(settings.window_height.clamp(600, 2160) as f32),
-                ),
-                cx,
-            );
+            let (window_bounds, usar_medida_inicial) =
+                platform::settings::resolve_window_bounds(&settings, cx);
+            let min_size = cx
+                .primary_display()
+                .map(|d| {
+                    let db = d.bounds();
+                    size(
+                        px(480.0_f32.min(f32::from(db.size.width))),
+                        px(520.0_f32.min(f32::from(db.size.height))),
+                    )
+                })
+                .unwrap_or_else(|| size(px(480.), px(520.)));
 
             if let Err(err) = cx.open_window(
                 WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    window_min_size: Some(size(px(520.), px(560.))),
+                    window_bounds: Some(window_bounds),
+                    window_min_size: Some(min_size),
                     titlebar: Some(TitlebarOptions {
                         title: Some(SharedString::from(title)),
                         ..Default::default()
@@ -111,6 +115,12 @@ fn main() {
                     ..Default::default()
                 },
                 |window, cx| {
+                    #[cfg(windows)]
+                    if usar_medida_inicial {
+                        window.on_next_frame(|window, cx| {
+                            platform::settings::ajustar_marco_inicial(window, cx, 480.0, 520.0);
+                        });
+                    }
                     cx.new(|cx| {
                         GalleryDlApp::new(
                             window,

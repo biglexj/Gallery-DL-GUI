@@ -25,6 +25,7 @@ impl GalleryDlApp {
     pub fn render_settings_dialog(
         &self,
         is_mobile: bool,
+        viewport: gpui::Size<gpui::Pixels>,
         aurora: bool,
         palette: &Palette,
         cx: &mut Context<Self>,
@@ -39,30 +40,36 @@ impl GalleryDlApp {
                 .into_any_element(),
         };
 
-        let (modal_title, modal_width) = match self.dialog_tab {
-            DialogTab::Settings => ("Ajustes", if is_mobile { 460. } else { 620. }),
-            DialogTab::About => (
-                "Acerca de Gallery-DL GUI",
-                if is_mobile { 460. } else { 620. },
-            ),
+        let target_w = match self.dialog_tab {
+            DialogTab::Settings => if is_mobile { 460. } else { 620. },
+            DialogTab::About => 660.,
+        };
+        let modal_width = px(target_w).min((viewport.width - px(48.)).max(px(1.)));
+        let modal_max_h = (viewport.height - px(40.)).max(px(120.));
+        let modal_title = match self.dialog_tab {
+            DialogTab::Settings => "Ajustes",
+            DialogTab::About => "Acerca de Gallery-DL GUI",
         };
 
         div()
             .id("settings-scrim")
             .absolute()
             .inset_0()
+            .occlude()
             .child(modal_backdrop_layer(self.modal_backdrop.as_ref(), palette))
             .flex()
             .items_center()
             .justify_center()
             .p_4()
-            .on_click(cx.listener(|view, _, _, cx| {
-                view.close_dialog(cx);
+            .on_click(cx.listener(|view, _, window, cx| {
+                cx.stop_propagation();
+                view.close_dialog(window, cx);
             }))
             .child(
                 div()
                     .id("settings-dialog-card")
-                    .w(px(modal_width))
+                    .w(modal_width)
+                    .max_h(modal_max_h)
                     .rounded_3xl()
                     .bg(rgb(palette.surface_raised))
                     .border_1()
@@ -130,8 +137,8 @@ impl GalleryDlApp {
                                     .items_center()
                                     .justify_center()
                                     .hover(|s| s.bg(rgb(palette.surface_raised_hover)))
-                                    .on_click(cx.listener(|view, _, _, cx| {
-                                        view.close_dialog(cx);
+                                    .on_click(cx.listener(|view, _, window, cx| {
+                                        view.close_dialog(window, cx);
                                     }))
                                     .child(app_icon(
                                         IconType::Clear,
@@ -149,7 +156,16 @@ impl GalleryDlApp {
                             }),
                     )
                     .child(div().w_full().h(px(1.)).bg(rgb(palette.border_subtle)))
-                    .child(body)
+                    .child(
+                        div()
+                            .id("modal-body-scroll")
+                            .w_full()
+                            .min_w(px(0.))
+                            .flex_1()
+                            .min_h(px(0.))
+                            .overflow_y_scroll()
+                            .child(body),
+                    )
                     // Footer (solo en Ajustes; en Acerca de se cierra con ✕, Esc o clic fuera)
                     .when(!is_about, |card| {
                         card.child(
@@ -174,8 +190,8 @@ impl GalleryDlApp {
                                             .border_color(rgb(palette.accent_foreground))
                                             .text_color(rgb(palette.accent_foreground))
                                     })
-                                    .on_click(cx.listener(|view, _, _, cx| {
-                                        view.close_dialog(cx);
+                                    .on_click(cx.listener(|view, _, window, cx| {
+                                        view.close_dialog(window, cx);
                                     }))
                                     .child("Cerrar"),
                             ),

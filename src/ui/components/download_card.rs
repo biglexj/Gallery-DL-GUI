@@ -8,7 +8,7 @@ use crate::{
         theme::Palette,
     },
 };
-use gpui::{Context, FontWeight, SharedString, div, prelude::*, px, rgb, rgba};
+use gpui::{Context, FontWeight, MouseButton, SharedString, deferred, div, prelude::*, px, rgb, rgba};
 
 impl GalleryDlApp {
     pub fn render_download_card(
@@ -274,9 +274,7 @@ impl GalleryDlApp {
                 div()
                     .w_full()
                     .min_w(px(0.))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
+                    .relative()
                     .child(
                         div()
                             .id("dropdown-structure-trigger")
@@ -295,6 +293,7 @@ impl GalleryDlApp {
                             .items_center()
                             .justify_between()
                             .hover(|s| s.bg(rgb(palette.surface_hover)))
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(|view, _, _, cx| {
                                 if !view.is_downloading {
                                     view.structure_dropdown_open = !view.structure_dropdown_open;
@@ -335,47 +334,59 @@ impl GalleryDlApp {
                     )
                     .when(self.structure_dropdown_open, |col| {
                         col.child(
-                            div()
-                                .w_full()
-                                .rounded_2xl()
-                                .bg(rgb(palette.surface_raised))
-                                .border_1()
-                                .border_color(rgb(palette.border_subtle))
-                                .p_1()
-                                .flex()
-                                .flex_col()
-                                .gap(px(2.))
-                                .children(DirectoryStructure::ALL.map(|option| {
-                                    let selected = self.selected_structure == option;
-                                    let item_bg = if selected {
-                                        rgb(palette.selection)
-                                    } else {
-                                        rgba(0x00000000)
-                                    };
-                                    div()
-                                        .id(SharedString::from(format!(
-                                            "struct-opt-{}",
-                                            option.name()
-                                        )))
-                                        .cursor_pointer()
-                                        .w_full()
-                                        .px_3()
-                                        .py_2()
-                                        .rounded_xl()
-                                        .bg(item_bg)
-                                        .text_sm()
-                                        .font_weight(if selected {
-                                            FontWeight::BOLD
+                            deferred(
+                                div()
+                                    .id("structure-dropdown-menu")
+                                    .occlude()
+                                    .absolute()
+                                    .top(px(60.))
+                                    .left_0()
+                                    .right_0()
+                                    .rounded_2xl()
+                                    .bg(rgb(palette.surface_raised))
+                                    .border_1()
+                                    .border_color(rgb(palette.control_border))
+                                    .shadow_lg()
+                                    .p_1()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(2.))
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation();
+                                    })
+                                    .children(DirectoryStructure::ALL.map(|option| {
+                                        let selected = self.selected_structure == option;
+                                        let item_bg = if selected {
+                                            rgb(palette.selection)
                                         } else {
-                                            FontWeight::MEDIUM
-                                        })
-                                        .text_color(rgb(palette.foreground))
-                                        .hover(|s| s.bg(rgb(palette.surface_raised_hover)))
-                                        .on_click(cx.listener(move |view, _, _, cx| {
-                                            view.select_directory_structure(option, cx);
-                                        }))
-                                        .child(option.label())
-                                })),
+                                            rgba(0x00000000)
+                                        };
+                                        div()
+                                            .id(SharedString::from(format!(
+                                                "struct-opt-{}",
+                                                option.name()
+                                            )))
+                                            .cursor_pointer()
+                                            .w_full()
+                                            .px_3()
+                                            .py_2()
+                                            .rounded_xl()
+                                            .bg(item_bg)
+                                            .text_sm()
+                                            .font_weight(if selected {
+                                                FontWeight::BOLD
+                                            } else {
+                                                FontWeight::MEDIUM
+                                            })
+                                            .text_color(rgb(palette.foreground))
+                                            .hover(|s| s.bg(rgb(palette.surface_raised_hover)))
+                                            .on_click(cx.listener(move |view, _, _, cx| {
+                                                view.select_directory_structure(option, cx);
+                                            }))
+                                            .child(option.label())
+                                    })),
+                            )
+                            .with_priority(10),
                         )
                     }),
             )

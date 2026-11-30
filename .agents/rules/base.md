@@ -26,7 +26,7 @@ Entrada única de instrucciones: `.agents/rules/base.md`. No se crean `AGENTS.md
 
 - Aplicación de escritorio Windows en **Rust + GPUI** (`gpui = "=0.2.2"`), con el crate Cargo directamente en la raíz del repositorio (`Cargo.toml` y `src/`). La interfaz histórica en Kotlin Multiplatform (`1.0.1`) se conserva exclusivamente en la rama **`v-kmp`**.
 - Motor externo `gallery-dl` (GPL-2.0) ejecutado como proceso. La aplicación no importa sesiones ni autenticación, salvo el archivo de cookies que el usuario sincroniza desde el navegador.
-- Distribución oficial en Windows: instalador Inno Setup (plantilla Biglex Modern 2.0) generado por `scripts/packaging/Build-Installer.ps1` y binario portable `.exe` compilado con Cargo. Detalle en [docs/release-flow.md](../../docs/release-flow.md).
+- Distribución oficial en Windows: instalador Inno Setup (plantilla Biglex Modern 2.0) generado por `scripts/packaging/Build-Installer.ps1` en `release/`. Detalle en [docs/release-flow.md](../../docs/release-flow.md).
 - Extensión de navegador Chromium (Manifest V3) en `extension/`: envía descargas, intercepta imágenes y sincroniza cookies con la aplicación. Guía en [extension/README.md](../../extension/README.md).
 - Licencia del proyecto: GNU GPL v2.0. Autoría: biglexj (2026). El motor externo conserva su propia autoría y licencia; ver [NOTICE.md](../../NOTICE.md).
 
@@ -50,6 +50,8 @@ Detalle en [docs/runtime-contracts.md](../../docs/runtime-contracts.md). Resumen
 Mise es la interfaz de comandos del proyecto en la rama activa: `mise dev`, `mise build`, `mise check`, `mise test`, `mise release`, `mise publish`. Detalle en [README.md](../../README.md).
 
 ## Decisiones y excepciones locales
+
+- **Tamaño inicial de ventana.** La vista principal de descargas aplica la proporción **4:3** del [estándar de ventana de Core](../../../Docs/types/desktop/window-state.md) para aplicaciones de una sola vista.
 
 - **Identidad visual**: **Aurora** (`#00C9B9` *Ely turquesa*, predeterminado en instalaciones nuevas) y **Clásico** (paleta Material 3 Expressive original), en modos **Sistema**, **Claro** y **Oscuro**. Alcance completo en [design_system.md](design_system.md).
 - **Actualizaciones**: el motor `gallery-dl` se actualiza de forma atómica desde Codeberg (`src/features/updates/engine_updater.rs`). La aplicación consulta también GitHub Releases al iniciar y manualmente desde «Acerca de» (`src/features/updates/app_updater.rs`, solo aviso SemVer, sin auto-descarga de instalador). Seguir [auto_updater.md](auto_updater.md).

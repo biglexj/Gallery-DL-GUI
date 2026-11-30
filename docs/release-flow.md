@@ -8,45 +8,40 @@ La interfaz de comandos es Mise:
 
 | Comando | Efecto |
 |---|---|
-| `mise dev` | Ejecuta la aplicación en modo desarrollo (`:composeApp:run`). |
-| `mise build` | Compila el ejecutable de escritorio (`:composeApp:packageExe`), sin instalador. |
-| `mise check` | Verificación estática de compilación (`:composeApp:compileKotlinDesktop`), sin empaquetar. |
-| `mise test` | Pruebas de escritorio (`:composeApp:desktopTest`). |
-| `mise release` | Prepara los artefactos de distribución en `release/`. **No publica.** |
+| `mise dev` | Ejecuta la aplicación en modo desarrollo (`cargo run`). |
+| `mise build` | Compila el ejecutable de escritorio (`cargo build --release`), sin instalador. |
+| `mise check` | Verificación estática de compilación (`cargo check`), sin empaquetar. |
+| `mise test` | Pruebas de escritorio (`cargo test`). |
+| `mise release` | Prepara el instalador y `SHA256SUMS.txt` en `release/`. **No publica.** |
 | `mise publish` | Publica la versión en GitHub Releases. Requiere autorización explícita. |
 
 `--plan` es válido en `dev`, `build`, `check`, `test` y `release`: muestra el comando previsto sin ejecutar procesos, escribir archivos ni consultar la red. `--check` es válido en `publish`: comprueba estado del repositorio, tag, artefactos y notas en modo de solo lectura.
-
-`gradlew` y `gradlew.bat` son wrappers técnicos exigidos por Gradle; se conservan, pero la interfaz del proyecto es Mise.
 
 ## Scripts
 
 | Script | Función |
 |---|---|
 | `scripts/release/build-release.ps1` | Script oficial de build, empaquetado y publicación. Con `-LocalOnly` prepara artefactos y **no publica**. |
-| `scripts/release/ReleaseTools.ps1` | Utilidades compartidas: JDK completo, herramientas del SDK, versión semántica, preflight de publicación, firma y comprobación de la constante de versión. |
-| `scripts/packaging/Build-Installer.ps1` | Genera el instalador Inno Setup a partir de la distribución de jpackage y aplica el candado anti-build-obsoleto. |
+| `scripts/release/ReleaseTools.ps1` | Utilidades compartidas: herramientas del SDK, versión semántica, preflight de publicación, firma y comprobación de la constante de versión. |
+| `scripts/packaging/Build-Installer.ps1` | Genera el instalador Inno Setup a partir de `target/release/gallery-dl-gui.exe` y aplica el candado anti-build-obsoleto. |
 | `scripts/mise-task.ts` | Despachador único de las tareas de Mise. |
-
-`scripts/build/build-release.ps1` es una copia local antigua **no versionada** (la regla `**/build/` de `.gitignore` excluye esa carpeta). No es la ruta vigente: la versión que se versiona y que ejecuta Mise es `scripts/release/build-release.ps1`.
 
 ## Versionado
 
 - SemVer estricto `MAJOR.MINOR.PATCH`, sin límite artificial de dígitos: `1.2.12` es válido. No aplica la regla del `.9` de versiones anteriores del proyecto.
 - La versión pública es inmutable. Si la versión local ya está publicada, hay que avanzar a la siguiente.
-- `gallerydlgui.versionName` y `gallerydlgui.versionCode` viven en `gradle.properties`. `versionCode` es un contador independiente y siempre creciente.
-- `AppVersion.VALUE` en `composeApp/src/commonMain/kotlin/com/biglexj/gallerydl/AppVersion.kt` muestra la versión en pantalla. `Assert-AppVersionConstant` aborta el build si no coincide con `gradle.properties`.
+- La versión oficial vive en `Cargo.toml` (`version = "X.Y.Z"`).
+- `APP_VERSION` en `src/features/downloads/models.rs` muestra la versión en pantalla. `Assert-AppVersionConstant` aborta el build si no coincide con `Cargo.toml`.
 
 ## Artefactos
 
-Una versión publica dos ejecutables en Windows, porque usan motores, registros y rutas de instalación distintos:
+La distribución oficial de Windows se realiza mediante un único instalador EXE generado con Inno Setup (plantilla Biglex Modern 2.0):
 
 | Artefacto | Motor | Ruta de instalación |
 |---|---|---|
 | `GalleryDL-GUI-Setup-<versión>.exe` | Inno Setup (plantilla Biglex Modern 2.0) | `%LOCALAPPDATA%\Programs\GalleryDL-GUI` |
-| `GalleryDL-GUI-Windows-<versión>.exe` | jpackage / WiX (legado) | `%LOCALAPPDATA%\GalleryDL-GUI` |
 
-El instalador Inno Setup es el recomendado y actualiza la versión anterior en la misma carpeta. El `.exe` heredado se conserva por compatibilidad con las instalaciones MSI previas. La guía completa está en [`packaging/windows/MIGRATION.md`](../packaging/windows/MIGRATION.md).
+El instalador actualiza versiones anteriores en la misma carpeta y se acompaña de `SHA256SUMS.txt`. La guía de transición desde instalaciones heredadas (`1.0.x`) está en [`packaging/windows/MIGRATION.md`](../packaging/windows/MIGRATION.md).
 
 Además se publica `SHA256SUMS.txt` con los hashes de los artefactos, en formato GNU coreutils (hash en minúsculas, dos espacios, nombre) y con saltos LF.
 

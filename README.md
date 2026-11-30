@@ -9,11 +9,13 @@ Versión en desarrollo: `2.0.0` · [Descargas y novedades](https://biglexj.com/d
 
 ## 📸 Capturas de Pantalla
 
-![Pantalla principal](docs/screenshots/home.png)
+| Modo Oscuro | Modo Claro |
+| :---: | :---: |
+| ![Pantalla principal en modo oscuro](docs/screenshots/home-dark.webp) | ![Pantalla principal en modo claro](docs/screenshots/home-light.webp) |
 
 ## 📦 Descarga e instalación
 
-El instalador oficial de Windows (`GalleryDL-GUI-Setup-X.Y.Z.exe`) se genera con **Inno Setup** (plantilla Biglex Modern 2.0) e instala por usuario en `%LOCALAPPDATA%\Programs\GalleryDL-GUI` sin elevación, junto al binario portable (`GalleryDL-GUI-Windows-X.Y.Z.exe`) y verificación en `SHA256SUMS.txt`.
+El instalador oficial de Windows (`GalleryDL-GUI-Setup-X.Y.Z.exe`) se genera con **Inno Setup** (plantilla Biglex Modern 2.0) e instala por usuario en `%LOCALAPPDATA%\Programs\GalleryDL-GUI` sin elevación, acompañado de `SHA256SUMS.txt` para verificación de integridad.
 
 Las versiones publicadas anteriores (hasta `v1.0.1`, incluyendo la guía de convivencia con el instalador heredado de jpackage/WiX) están documentadas en [`packaging/windows/MIGRATION.md`](packaging/windows/MIGRATION.md) y en [GitHub Releases](https://github.com/biglexj/Gallery-DL-GUI/releases).
 
@@ -63,7 +65,7 @@ mise dev
 | `mise check` | Verificar compilación y tipos de Rust (`cargo check`). |
 | `mise test` | Ejecutar las pruebas unitarias de Cargo (`cargo test`). |
 | `mise build` | Compilar `target/release/gallery-dl-gui.exe` (`cargo build --release`). |
-| `mise release` | Generar binario portable e instalador oficial Inno Setup en `release/`. |
+| `mise release` | Generar el instalador oficial Inno Setup y `SHA256SUMS.txt` en `release/`. |
 | `mise publish` | Publicar en GitHub Releases y sincronizar ficha en Aurora (`--plan` y `--check` en solo lectura). |
 
 ## Requisitos de desarrollo

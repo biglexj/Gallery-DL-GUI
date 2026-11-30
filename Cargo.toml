@@ -34,5 +34,9 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+[profile.dev.package.image]
+opt-level = 2
+debug = false
+
 [profile.release]
 strip = true

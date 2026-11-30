@@ -60,8 +60,16 @@ Ejemplos:
 `;
 
 async function runCmd(cmd: string[]): Promise<number> {
+    const env = { ...process.env };
+    if (cmd[0]?.toLowerCase().startsWith("powershell") && env.PSModulePath) {
+        env.PSModulePath = env.PSModulePath
+            .split(";")
+            .filter((p) => !/\\PowerShell\\Modules$|microsoft\.powershell_/i.test(p.trim()))
+            .join(";");
+    }
     const child = Bun.spawn(cmd, {
         cwd: root,
+        env,
         stdin: "inherit",
         stdout: "inherit",
         stderr: "inherit",
@@ -112,9 +120,6 @@ export async function main(args = Bun.argv.slice(2)): Promise<number> {
                 versionCode,
                 projectRoot: root,
                 primaryAssetPattern: new RegExp(`^GalleryDL-GUI-Setup-${escaped}\\.exe$`, "i"),
-                additionalAssetPatterns: [
-                    new RegExp(`^GalleryDL-GUI-Windows-${escaped}\\.exe$`, "i"),
-                ],
                 build: async (plan) => (plan ? 0 : runCmd(releaseCommand)),
             },
             rest,

@@ -39,10 +39,10 @@ fn default_true() -> bool {
     true
 }
 fn default_window_width() -> u32 {
-    1024
+    960
 }
 fn default_window_height() -> u32 {
-    768
+    720
 }
 
 pub fn default_destination() -> String {
@@ -62,8 +62,8 @@ impl Default for AppSettings {
             appearance: Appearance::default(),
             auto_start: false,
             minimize_to_tray: true,
-            window_width: 1024,
-            window_height: 768,
+            window_width: default_window_width(),
+            window_height: default_window_height(),
             window_position_x: None,
             window_position_y: None,
             window_is_maximized: false,
@@ -352,11 +352,267 @@ pub fn replace_cookie_from_file(source: &Path, settings: &mut AppSettings) -> Op
     Some(format!("✅ Reemplazada ({size_str})"))
 }
 
+const PROPORCION_VENTANA: f32 = 4.0 / 3.0;
+
+fn tamano_inicial(
+    ref_h: f32,
+    area_w: f32,
+    area_h: f32,
+    min_w: f32,
+    min_h: f32,
+) -> (f32, f32) {
+    let min_h_proporcional = min_h.max(min_w / PROPORCION_VENTANA);
+    let max_h_proporcional = area_h.min(area_w / PROPORCION_VENTANA);
+    let h = ref_h.max(min_h_proporcional).min(max_h_proporcional);
+    (
+        (h * PROPORCION_VENTANA).round().max(min_w).min(area_w),
+        h.round().max(min_h).min(area_h),
+    )
+}
+
+pub fn resolve_window_bounds(
+    settings: &AppSettings,
+    cx: &gpui::App,
+) -> (gpui::WindowBounds, bool) {
+    let min_w = 480.0_f32;
+    let min_h = 520.0_f32;
+
+    let default_size = cx
+        .primary_display()
+        .map(|d| {
+            let db = d.bounds();
+            let screen_w = f32::from(db.size.width);
+            let screen_h = f32::from(db.size.height);
+            let avail_h = (screen_h - 48.0).max(screen_h * 0.88);
+            let ref_h = screen_w.min(screen_h) * (2.0 / 3.0);
+            let (w, h) = tamano_inicial(ref_h, screen_w, avail_h, min_w, min_h);
+            gpui::size(gpui::px(w), gpui::px(h))
+        })
+        .unwrap_or_else(|| {
+            gpui::size(
+                gpui::px(default_window_width() as f32),
+                gpui::px(default_window_height() as f32),
+            )
+        });
+
+    let mut using_saved = false;
+    let restored = if let (Some(x), Some(y)) = (settings.window_position_x, settings.window_position_y)
+    {
+        let x = x as f32;
+        let y = y as f32;
+        let w = (settings.window_width as f32).max(min_w);
+        let h = (settings.window_height as f32).max(min_h);
+        let fitted = cx.displays().into_iter().find_map(|d| {
+            let db = d.bounds();
+            let dx = f32::from(db.origin.x);
+            let dy = f32::from(db.origin.y);
+            let dw = f32::from(db.size.width);
+            let dh = f32::from(db.size.height);
+            let ix0 = x.max(dx);
+            let iy0 = y.max(dy);
+            let ix1 = (x + w).min(dx + dw);
+            let iy1 = (y + h).min(dy + dh);
+            if y >= dy && (ix1 - ix0) >= 120.0 && (iy1 - iy0) >= 80.0 {
+                using_saved = true;
+                Some(gpui::Bounds {
+                    origin: gpui::Point::new(gpui::px(x), gpui::px(y)),
+                    size: gpui::size(gpui::px(w.min(dw).max(min_w)), gpui::px(h.min(dh).max(min_h))),
+                })
+            } else {
+                None
+            }
+        });
+        fitted.unwrap_or_else(|| gpui::Bounds::centered(None, default_size, cx))
+    } else {
+        gpui::Bounds::centered(None, default_size, cx)
+    };
+
+    let window_bounds = if settings.window_is_maximized {
+        gpui::WindowBounds::Maximized(restored)
+    } else {
+        gpui::WindowBounds::Windowed(restored)
+    };
+
+    (window_bounds, !using_saved)
+}
+
+#[cfg(windows)]
+pub fn ajustar_marco_inicial(window: &gpui::Window, cx: &gpui::App, min_w: f32, min_h: f32) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+
+    #[repr(C)]
+    struct MonitorInfo {
+        cb_size: u32,
+        rc_monitor: Rect,
+        rc_work: Rect,
+        dw_flags: u32,
+    }
+
+    const MONITOR_DEFAULTTONEAREST: u32 = 2;
+    const DWMWA_EXTENDED_FRAME_BOUNDS: u32 = 9;
+    const SWP_NOZORDER: u32 = 0x0004;
+    const SWP_NOACTIVATE: u32 = 0x0010;
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn MonitorFromWindow(hwnd: isize, dw_flags: u32) -> isize;
+        fn GetMonitorInfoW(hmonitor: isize, lpmi: *mut MonitorInfo) -> i32;
+        fn GetWindowRect(hwnd: isize, lp_rect: *mut Rect) -> i32;
+        fn GetClientRect(hwnd: isize, lp_rect: *mut Rect) -> i32;
+        fn SetWindowPos(
+            hwnd: isize,
+            hwnd_insert_after: isize,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            u_flags: u32,
+        ) -> i32;
+    }
+
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmGetWindowAttribute(
+            hwnd: isize,
+            dw_attribute: u32,
+            pv_attribute: *mut c_void,
+            cb_attribute: u32,
+        ) -> i32;
+    }
+
+    if window.is_maximized() {
+        return;
+    }
+
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let RawWindowHandle::Win32(win32) = handle.as_raw() else {
+        return;
+    };
+    let hwnd = win32.hwnd.get();
+
+    let (win_x, win_y, win_w, win_h) = unsafe {
+        let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        if hmon == 0 {
+            return;
+        }
+        let mut mi = MonitorInfo {
+            cb_size: std::mem::size_of::<MonitorInfo>() as u32,
+            rc_monitor: Rect::default(),
+            rc_work: Rect::default(),
+            dw_flags: 0,
+        };
+        if GetMonitorInfoW(hmon, &mut mi) == 0 {
+            return;
+        }
+
+        let mon_w = (mi.rc_monitor.right - mi.rc_monitor.left).max(1) as f32;
+        let mon_h = (mi.rc_monitor.bottom - mi.rc_monitor.top).max(1) as f32;
+        let work_w = (mi.rc_work.right - mi.rc_work.left).max(1) as f32;
+        let work_h = (mi.rc_work.bottom - mi.rc_work.top).max(1) as f32;
+
+        let scale = window.scale_factor().max(0.5);
+        let min_w_phys = min_w * scale;
+        let min_h_phys = min_h * scale;
+
+        let ref_h = mon_w.min(mon_h) * (2.0 / 3.0);
+
+        let mut frame = Rect::default();
+        let mut client = Rect::default();
+        if DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_EXTENDED_FRAME_BOUNDS,
+            (&mut frame as *mut Rect).cast::<c_void>(),
+            std::mem::size_of::<Rect>() as u32,
+        ) != 0
+            || GetClientRect(hwnd, &mut client) == 0
+        {
+            return;
+        }
+        let mut win_rect = Rect::default();
+        if GetWindowRect(hwnd, &mut win_rect) == 0 {
+            return;
+        }
+
+        let extra_frame_w = ((frame.right - frame.left) - (client.right - client.left)).max(0) as f32;
+        let extra_frame_h = ((frame.bottom - frame.top) - (client.bottom - client.top)).max(0) as f32;
+        let (target_w, target_h) = tamano_inicial(
+            ref_h,
+            work_w,
+            work_h,
+            min_w_phys + extra_frame_w,
+            min_h_phys + extra_frame_h,
+        );
+
+        let dwm_extra_w = (win_rect.right - win_rect.left) - (frame.right - frame.left);
+        let dwm_extra_h = (win_rect.bottom - win_rect.top) - (frame.bottom - frame.top);
+        let frame_left_offset = frame.left - win_rect.left;
+        let frame_top_offset = frame.top - win_rect.top;
+
+        let target_vis_x = mi.rc_work.left + ((work_w - target_w) * 0.5).round() as i32;
+        let target_vis_y = mi.rc_work.top + ((work_h - target_h) * 0.5).round() as i32;
+
+        let win_x = target_vis_x - frame_left_offset;
+        let win_y = target_vis_y - frame_top_offset;
+        let win_w = target_w.round() as i32 + dwm_extra_w;
+        let win_h = target_h.round() as i32 + dwm_extra_h;
+
+        (win_x, win_y, win_w, win_h)
+    };
+
+    // Windows entrega los mensajes de movimiento y tamaño de forma síncrona.
+    cx.foreground_executor()
+        .spawn(async move {
+            let result = unsafe {
+                SetWindowPos(
+                    hwnd,
+                    0,
+                    win_x,
+                    win_y,
+                    win_w,
+                    win_h,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                )
+            };
+            if result == 0 {
+                eprintln!("No se pudo ajustar el marco inicial.");
+            }
+        })
+        .detach();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::features::downloads::models::current_time_millis;
     use crate::ui::theme::{ThemeMode, ThemeName};
+
+    #[test]
+    fn initial_window_uses_four_by_three_within_the_work_area() {
+        assert_eq!(
+            tamano_inicial(1440.0, 3756.0, 2160.0, 840.0, 964.0),
+            (1920.0, 1440.0),
+        );
+        assert_eq!(
+            tamano_inicial(720.0, 860.0, 1040.0, 480.0, 520.0),
+            (860.0, 645.0),
+        );
+        assert_eq!(
+            tamano_inicial(480.0, 600.0, 440.0, 480.0, 520.0),
+            (587.0, 440.0),
+        );
+    }
 
     #[test]
     fn settings_and_history_roundtrip() {

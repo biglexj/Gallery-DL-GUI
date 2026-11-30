@@ -98,20 +98,6 @@ try {
     throw "No se puede limpiar '$lockedPath': está bloqueado por $lockDescription. Cierra la aplicación e reintenta."
 }
 
-# Copiar binario único ejecutable portable
-$exe = Join-Path $output "$appName-Windows-$Version.exe"
-Copy-Item -LiteralPath (Join-Path $root "target\release\gallery-dl-gui.exe") -Destination $exe -Force
-(Get-Item -LiteralPath $exe).IsReadOnly = $false
-
-# Firma Authenticode si existe certificado
-if (-not $SkipSigning) {
-    $certificate = Join-Path $root "GalleryDLGUI_Dev_Certificate.pfx"
-    if (Test-Path -LiteralPath $certificate) {
-        Invoke-Checked $signTool @("sign", "/fd", "SHA256", "/p", "biglexj", "/f", $certificate, $exe)
-        Assert-SignedArtifact -Path $exe -Publisher "CN=biglexj"
-    }
-}
-
 # Instalador moderno Inno Setup (plantilla Biglex Modern 2.0)
 $installer = Join-Path $output "$appName-Setup-$Version.exe"
 $installerScript = Join-Path $root "scripts\packaging\Build-Installer.ps1"
@@ -127,7 +113,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Verificar artefacto final
-$publishedArtifacts = @($exe, $installer)
+$publishedArtifacts = @($installer)
 foreach ($artifact in $publishedArtifacts) {
     if (-not (Test-Path -LiteralPath $artifact) -or (Get-Item -LiteralPath $artifact).Length -eq 0) {
         throw "El artefacto final no existe o está vacío: $artifact"
@@ -136,11 +122,23 @@ foreach ($artifact in $publishedArtifacts) {
 
 # Generar checksums SHA256
 $hashPath = Join-Path $output "SHA256SUMS.txt"
-$hashLines = @(
-    $publishedArtifacts |
-        ForEach-Object { Get-FileHash -LiteralPath $_ -Algorithm SHA256 } |
-        ForEach-Object { "{0}  {1}" -f $_.Hash.ToLowerInvariant(), (Split-Path $_.Path -Leaf) }
-)
+$sha256Algo = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $hashLines = @(
+        foreach ($artifact in $publishedArtifacts) {
+            $stream = [IO.File]::OpenRead($artifact)
+            try {
+                $hashBytes = $sha256Algo.ComputeHash($stream)
+            } finally {
+                $stream.Dispose()
+            }
+            $hex = ([BitConverter]::ToString($hashBytes) -replace "-", "").ToLowerInvariant()
+            "{0}  {1}" -f $hex, (Split-Path $artifact -Leaf)
+        }
+    )
+} finally {
+    $sha256Algo.Dispose()
+}
 [IO.File]::WriteAllText(
     $hashPath,
     (($hashLines -join "`n") + "`n"),
@@ -156,7 +154,17 @@ if ($LocalOnly) {
 if (Test-Path -LiteralPath (Join-Path $root "packaging\winget")) {
     $wingetManifestDirectory = Join-Path $root "packaging\winget\manifests\b\biglexj\GalleryDLGUI\$Version"
     New-Item -ItemType Directory -Path $wingetManifestDirectory -Force | Out-Null
-    $sha256 = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToUpperInvariant()
+    $sha256Algo = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($installer)
+        try {
+            $sha256 = ([BitConverter]::ToString($sha256Algo.ComputeHash($stream)) -replace "-", "").ToUpperInvariant()
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha256Algo.Dispose()
+    }
     $releaseDate = (Get-Date).ToString("yyyy-MM-dd")
 
     @"

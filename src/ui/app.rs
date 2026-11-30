@@ -33,8 +33,8 @@ use crate::{
     },
 };
 use gpui::{
-    Context, FocusHandle, KeyDownEvent, Subscription, Timer, Window, WindowAppearance, div,
-    prelude::*, px, rgb,
+    Context, FocusHandle, KeyDownEvent, MouseButton, Subscription, Timer, Window, WindowAppearance,
+    div, prelude::*, px, rgb,
 };
 use std::{
     sync::{
@@ -73,7 +73,7 @@ pub struct GalleryDlApp {
     pub cancel_token: Option<DownloadCancelToken>,
     pub history: Vec<DownloadHistoryItem>,
     pub show_settings_dialog: bool,
-    pub modal_backdrop: Option<Arc<gpui::Image>>,
+    pub modal_backdrop: Option<Arc<gpui::RenderImage>>,
     pub dialog_tab: DialogTab,
     pub licenses_expanded: bool,
     pub extension_enabled: bool,
@@ -119,6 +119,21 @@ impl GalleryDlApp {
         }
         let history = load_history();
         let system_dark = is_dark_appearance(window.appearance());
+
+        window.on_window_should_close(cx, |window, _cx| {
+            let mut latest = AppSettings::load();
+            let maximized = window.is_maximized();
+            latest.window_is_maximized = maximized;
+            if !maximized {
+                let bounds = window.bounds();
+                latest.window_width = (f32::from(bounds.size.width).round() as i32).max(480) as u32;
+                latest.window_height = (f32::from(bounds.size.height).round() as i32).max(520) as u32;
+                latest.window_position_x = Some(f32::from(bounds.origin.x).round() as i32);
+                latest.window_position_y = Some(f32::from(bounds.origin.y).round() as i32);
+            }
+            let _ = latest.save();
+            true
+        });
 
         let appearance_observer = cx.observe_window_appearance(window, |view, window, cx| {
             let dark = is_dark_appearance(window.appearance());
@@ -607,15 +622,24 @@ impl GalleryDlApp {
     }
 
     pub fn open_dialog(&mut self, tab: DialogTab, window: &mut Window, cx: &mut Context<Self>) {
-        self.modal_backdrop = modal_backdrop::capture(window);
+        let opening = !self.show_settings_dialog;
+        self.structure_dropdown_open = false;
+        if opening {
+            if let Some(old) = self.modal_backdrop.take() {
+                cx.drop_image(old, Some(window));
+            }
+            self.modal_backdrop = modal_backdrop::capture(window);
+        }
         self.dialog_tab = tab;
         self.show_settings_dialog = true;
         cx.notify();
     }
 
-    pub fn close_dialog(&mut self, cx: &mut Context<Self>) {
+    pub fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.show_settings_dialog = false;
-        self.modal_backdrop = None;
+        if let Some(backdrop) = self.modal_backdrop.take() {
+            cx.drop_image(backdrop, Some(window));
+        }
         cx.notify();
     }
 
@@ -687,28 +711,41 @@ impl GalleryDlApp {
 impl Render for GalleryDlApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let viewport = window.viewport_size();
-        let is_narrow = viewport.width < px(640.);
+        let use_stacked_scroll = viewport.width < px(640.) || viewport.height < px(560.);
         let is_mobile_dialog = viewport.width < px(560.);
         let dark = self.settings.appearance.resolved_dark(self.system_dark);
         let aurora = self.settings.appearance.theme == ThemeName::Aurora;
         let palette = theme::palette(self.settings.appearance.theme, dark);
 
-        let body = if is_narrow {
+        let body = if use_stacked_scroll {
             div()
                 .id("narrow-body-scroll")
                 .w_full()
                 .min_w(px(0.))
                 .flex_1()
+                .min_h(px(0.))
                 .overflow_y_scroll()
                 .flex()
                 .flex_col()
                 .gap_4()
-                .child(self.render_download_card(aurora, &palette, cx))
-                .child(div().w_full().h(px(240.)).child(self.render_logs_card()))
+                .child(
+                    div()
+                        .w_full()
+                        .flex_shrink_0()
+                        .child(self.render_download_card(aurora, &palette, cx)),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .h(px(220.))
+                        .flex_shrink_0()
+                        .child(self.render_logs_card(dark, &palette)),
+                )
                 .child(
                     div()
                         .w_full()
                         .h(px(320.))
+                        .flex_shrink_0()
                         .child(self.render_history_card(aurora, &palette, cx)),
                 )
                 .into_any_element()
@@ -717,6 +754,7 @@ impl Render for GalleryDlApp {
                 .w_full()
                 .min_w(px(0.))
                 .flex_1()
+                .min_h(px(0.))
                 .overflow_hidden()
                 .flex()
                 .flex_row()
@@ -726,18 +764,25 @@ impl Render for GalleryDlApp {
                         .flex_1()
                         .min_w(px(0.))
                         .h_full()
+                        .min_h(px(0.))
                         .overflow_hidden()
                         .flex()
                         .flex_col()
                         .gap(px(14.))
-                        .child(self.render_download_card(aurora, &palette, cx))
-                        .child(self.render_logs_card()),
+                        .child(
+                            div()
+                                .w_full()
+                                .flex_shrink_0()
+                                .child(self.render_download_card(aurora, &palette, cx)),
+                        )
+                        .child(self.render_logs_card(dark, &palette)),
                 )
                 .child(
                     div()
                         .flex_1()
                         .min_w(px(0.))
                         .h_full()
+                        .min_h(px(0.))
                         .overflow_hidden()
                         .child(self.render_history_card(aurora, &palette, cx)),
                 )
@@ -759,6 +804,15 @@ impl Render for GalleryDlApp {
             .gap_4()
             .track_focus(&self.root_focus)
             .key_context("GalleryDlGui")
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|view, _, _, cx| {
+                    if view.structure_dropdown_open {
+                        view.structure_dropdown_open = false;
+                        cx.notify();
+                    }
+                }),
+            )
             .on_key_down(cx.listener(Self::handle_key_down))
             .on_action(cx.listener(|view, _: &PasteUrl, _, cx| {
                 view.paste_url_from_clipboard(cx);
@@ -766,9 +820,9 @@ impl Render for GalleryDlApp {
             .on_action(cx.listener(|view, _: &StartOrStopDownload, _, cx| {
                 view.start_or_stop_download(cx);
             }))
-            .on_action(cx.listener(|view, _: &CancelOrDismiss, _, cx| {
+            .on_action(cx.listener(|view, _: &CancelOrDismiss, window, cx| {
                 if view.show_settings_dialog {
-                    view.close_dialog(cx);
+                    view.close_dialog(window, cx);
                 } else if view.structure_dropdown_open {
                     view.structure_dropdown_open = false;
                     cx.notify();
@@ -798,6 +852,7 @@ impl Render for GalleryDlApp {
         if self.show_settings_dialog {
             root = root.child(self.render_settings_dialog(
                 is_mobile_dialog,
+                window.viewport_size(),
                 aurora,
                 &palette,
                 cx,

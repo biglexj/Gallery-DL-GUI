@@ -33,7 +33,7 @@ impl State {
             }
             Self::Done(Outcome::Ahead(version)) => {
                 if cfg!(debug_assertions) {
-                    format!("Tu v{installed} es más reciente que la publicada · v{version}")
+                    format!("Versión de desarrollo · publicada v{version}")
                 } else {
                     "No se han encontrado actualizaciones".into()
                 }

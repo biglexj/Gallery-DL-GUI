@@ -1,6 +1,6 @@
 # 🚀 Gallery-DL-GUI — Historial de Versiones
 
-📌 **Versión actual: `1.0.1` · Versión mínima requerida: `0.0.1`**
+📌 **Versión actual: `2.0.0` · Versión mínima requerida: `0.0.1`**
 
 > [!IMPORTANT]
 > **Estándar SemVer Flexible (Core-Docs v1.7.0):**
@@ -8,6 +8,18 @@
 > - Se incrementa `PATCH`, `MINOR` o `MAJOR` según el alcance real del cambio y compatibilidad, sin saltos forzados de versión basados únicamente en alcanzar un dígito 9.
 
 > Las versiones se muestran en orden descendente: la más reciente aparece arriba y la más antigua abajo.
+
+---
+
+## [2.0.0] - 2026-11-29
+
+Reescritura completa de la aplicación de escritorio para Windows en **Rust + GPUI** (`gpui 0.2.2`), conservando la edición histórica en Kotlin Multiplatform (`1.0.1`) congelada en la rama `v-kmp`.
+
+Se adopta el sistema visual **Aurora** (`#00C9B9` *Ely turquesa*) como tema predeterminado junto al tema **Clásico**, con soporte completo para los modos **Sistema**, **Claro** y **Oscuro**, incluyendo variante clara adaptativa para la consola de salida de logs y selector desplegable flotante para la estructura de directorios.
+
+Los diálogos modales («Acerca de» y «Ajustes») incorporan captura reducida en GDI y desenfoque rápido en RAM (`fast_blur`) desde el primer frame, además de oclusión total del fondo exterior al hacer clic fuera.
+
+La distribución en Windows se consolida exclusivamente en el instalador oficial **Inno Setup** (*Biglex Modern 2.0*, por usuario, sin elevación y firmado con Authenticode) y su archivo `SHA256SUMS.txt`.
 
 ---
 

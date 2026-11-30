@@ -130,8 +130,32 @@ function Assert-SignedArtifact {
         [Parameter(Mandatory)] [string]$Publisher
     )
 
-    $signature = Get-AuthenticodeSignature -LiteralPath $Path
-    if (-not $signature.SignerCertificate -or $signature.SignerCertificate.Subject -ne $Publisher) {
+    $subject = $null
+    try {
+        if (-not (Get-Command Get-AuthenticodeSignature -ErrorAction SilentlyContinue)) {
+            $securityModule = Join-Path $PSHOME "Modules\Microsoft.PowerShell.Security"
+            if (Test-Path -LiteralPath $securityModule) {
+                Import-Module $securityModule -ErrorAction SilentlyContinue
+            } else {
+                Import-Module Microsoft.PowerShell.Security -ErrorAction SilentlyContinue
+            }
+        }
+        $signature = Get-AuthenticodeSignature -LiteralPath $Path -ErrorAction Stop
+        if ($signature.SignerCertificate) {
+            $subject = $signature.SignerCertificate.Subject
+        }
+    } catch {
+        try {
+            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 (
+                [System.Security.Cryptography.X509Certificates.X509Certificate]::CreateFromSignedFile($Path)
+            )
+            $subject = $cert.Subject
+        } catch {
+            $subject = $null
+        }
+    }
+
+    if ($subject -ne $Publisher) {
         throw "La firma digital de '$Path' no es válida o no corresponde al firmante esperado '$Publisher'."
     }
 }
