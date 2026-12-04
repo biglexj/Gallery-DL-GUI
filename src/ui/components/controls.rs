@@ -1,9 +1,6 @@
-//! Controles reutilizables de interfaz (interruptores, chips de selección y toast).
+//! Controles reutilizables de interfaz (interruptores y chips de selección).
 
-use crate::ui::{
-    icons::{IconType, app_icon},
-    theme::Palette,
-};
+use crate::ui::theme::Palette;
 use gpui::{
     App, ClickEvent, FontWeight, SharedString, Window, div, prelude::*, px, rgb, rgba,
 };
@@ -103,35 +100,4 @@ pub fn chip_button(
         .hover(|s| s.bg(rgb(palette.surface_raised_hover)))
         .on_click(on_click)
         .child(label.into())
-}
-
-pub fn render_update_toast(msg: &str, palette: &Palette) -> impl IntoElement {
-    div()
-        .absolute()
-        .top(px(14.))
-        .left_0()
-        .right_0()
-        .flex()
-        .justify_center()
-        .child(
-            div()
-                .px_4()
-                .py_2()
-                .rounded_lg()
-                .border_1()
-                .border_color(rgb(palette.border_subtle))
-                .bg(rgb(palette.surface_raised))
-                .flex()
-                .items_center()
-                .gap_2()
-                .text_xs()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(palette.foreground))
-                .child(app_icon(
-                    IconType::Sparkles,
-                    14.0,
-                    rgb(palette.accent_foreground),
-                ))
-                .child(msg.to_string()),
-        )
 }

@@ -30,12 +30,13 @@ pub enum IconType {
     Coffee,
     ExternalLink,
     Sparkles,
+    Clock,
     Github,
     Bug,
     Shield,
 }
 
-const ALL_ICONS: [IconType; 22] = [
+const ALL_ICONS: [IconType; 23] = [
     IconType::System,
     IconType::Sun,
     IconType::Moon,
@@ -55,6 +56,7 @@ const ALL_ICONS: [IconType; 22] = [
     IconType::Coffee,
     IconType::ExternalLink,
     IconType::Sparkles,
+    IconType::Clock,
     IconType::Github,
     IconType::Bug,
     IconType::Shield,
@@ -82,6 +84,7 @@ impl IconType {
             IconType::Coffee => "icons/coffee.svg",
             IconType::ExternalLink => "icons/external-link.svg",
             IconType::Sparkles => "icons/sparkles.svg",
+            IconType::Clock => "icons/clock.svg",
             IconType::Github => "icons/github.svg",
             IconType::Bug => "icons/bug.svg",
             IconType::Shield => "icons/shield.svg",
@@ -109,6 +112,10 @@ impl IconType {
             // info
             IconType::Info => material_svg!(
                 "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
+            ),
+            // watch_later (reloj relleno)
+            IconType::Clock => material_svg!(
+                "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.55 13.8L11 13.07V7h1.5v5.25l3.82 2.29-.77 1.26z"
             ),
             // folder
             IconType::Folder => material_svg!(
@@ -214,5 +221,6 @@ pub fn app_icon(icon: IconType, size_px: f32, color: impl Into<Hsla>) -> impl In
     svg()
         .path(icon.asset_path())
         .size(px(size_px))
+        .flex_shrink_0()
         .text_color(color.into())
 }

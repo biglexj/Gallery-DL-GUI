@@ -24,19 +24,35 @@ pub enum State {
 
 impl State {
     pub fn message(&self, installed: &str) -> String {
+        self.message_for(installed, cfg!(debug_assertions))
+    }
+
+    pub fn message_for(&self, installed: &str, dev_build: bool) -> String {
+        if dev_build {
+            return match self {
+                Self::Idle => format!("Versión de desarrollo · v{installed}"),
+                Self::Checking => "Buscando actualizaciones…".into(),
+                Self::Done(
+                    Outcome::Current(version)
+                    | Outcome::Ahead(version)
+                    | Outcome::Available(version),
+                ) => format!("Versión de desarrollo · publicada v{version}"),
+                Self::Done(Outcome::NoRelease) => {
+                    "Versión de desarrollo · sin release pública".into()
+                }
+                Self::Failed(message) => message.clone(),
+            };
+        }
+
         match self {
             Self::Idle => format!("Versión instalada · v{installed}"),
             Self::Checking => "Buscando actualizaciones…".into(),
-            Self::Done(Outcome::Current(_)) => "No se han encontrado actualizaciones".into(),
+            Self::Done(Outcome::Current(_)) => "Estás en la última versión".into(),
+            Self::Done(Outcome::Ahead(_)) => {
+                format!("Estás en la última versión · v{installed}")
+            }
             Self::Done(Outcome::Available(version)) => {
                 format!("v{version} disponible · fuente oficial")
-            }
-            Self::Done(Outcome::Ahead(version)) => {
-                if cfg!(debug_assertions) {
-                    format!("Versión de desarrollo · publicada v{version}")
-                } else {
-                    "No se han encontrado actualizaciones".into()
-                }
             }
             Self::Done(Outcome::NoRelease) => "No se encontró una versión estable publicada.".into(),
             Self::Failed(message) => message.clone(),
@@ -145,6 +161,30 @@ mod tests {
         ] {
             assert!(parse_release(body, "2.0.0").is_err());
         }
+    }
+
+    #[test]
+    fn separates_dev_and_public_update_messages() {
+        assert_eq!(
+            State::Done(Outcome::Current("2.0.0".into())).message_for("2.0.0", true),
+            "Versión de desarrollo · publicada v2.0.0"
+        );
+        assert_eq!(
+            State::Done(Outcome::Ahead("1.9.0".into())).message_for("2.0.0", true),
+            "Versión de desarrollo · publicada v1.9.0"
+        );
+        assert_eq!(
+            State::Done(Outcome::Current("2.0.0".into())).message_for("2.0.0", false),
+            "Estás en la última versión"
+        );
+        assert_eq!(
+            State::Done(Outcome::Ahead("1.9.0".into())).message_for("2.0.0", false),
+            "Estás en la última versión · v2.0.0"
+        );
+        assert_eq!(
+            State::Done(Outcome::Available("2.1.0".into())).message_for("2.0.0", false),
+            "v2.1.0 disponible · fuente oficial"
+        );
     }
 
     #[test]

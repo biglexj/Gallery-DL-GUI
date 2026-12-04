@@ -31,21 +31,21 @@ impl GalleryDlApp {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let is_about = self.dialog_tab == DialogTab::About;
+        let target_w = match self.dialog_tab {
+            DialogTab::Settings => if is_mobile { 460.0 } else { 620.0 },
+            DialogTab::About => 660.0,
+        };
+        let modal_width = px(target_w).min((viewport.width - px(48.0)).max(px(1.0)));
+        let modal_max_h = (viewport.height - px(40.0)).max(px(120.0));
+        let compact = is_mobile || modal_width < px(480.0);
         let body = match self.dialog_tab {
             DialogTab::Settings => self
                 .render_settings_modal_content(is_mobile, aurora, palette, cx)
                 .into_any_element(),
             DialogTab::About => self
-                .render_about_modal_content(is_mobile, aurora, palette, cx)
+                .render_about_modal_content(compact, aurora, palette, cx)
                 .into_any_element(),
         };
-
-        let target_w = match self.dialog_tab {
-            DialogTab::Settings => if is_mobile { 460. } else { 620. },
-            DialogTab::About => 660.,
-        };
-        let modal_width = px(target_w).min((viewport.width - px(48.)).max(px(1.)));
-        let modal_max_h = (viewport.height - px(40.)).max(px(120.));
         let modal_title = match self.dialog_tab {
             DialogTab::Settings => "Ajustes",
             DialogTab::About => "Acerca de Gallery-DL GUI",
@@ -60,7 +60,7 @@ impl GalleryDlApp {
             .flex()
             .items_center()
             .justify_center()
-            .p_4()
+            .p(px(16.0))
             .on_click(cx.listener(|view, _, window, cx| {
                 cx.stop_propagation();
                 view.close_dialog(window, cx);
@@ -70,20 +70,27 @@ impl GalleryDlApp {
                     .id("settings-dialog-card")
                     .w(modal_width)
                     .max_h(modal_max_h)
-                    .rounded_3xl()
+                    .rounded(px(24.0))
                     .bg(rgb(palette.surface_raised))
                     .border_1()
                     .border_color(rgb(palette.border_subtle))
-                    .p_6()
+                    .p(px(24.0))
                     .flex()
                     .flex_col()
-                    .gap_3()
+                    .gap(px(12.0))
                     .overflow_hidden()
                     .occlude()
                     .on_click(|_, _, cx| cx.stop_propagation())
                     // Franja de acento en «Acerca de»
                     .when(is_about, |card| {
-                        card.child(div().w_full().h(px(3.)).rounded_full().bg(rgb(palette.accent)))
+                        card.child(
+                            div()
+                                .w_full()
+                                .h(px(3.0))
+                                .flex_shrink_0()
+                                .rounded_full()
+                                .bg(rgb(palette.accent)),
+                        )
                     })
                     // Cabecera limpia: icono + título + subtítulo a la izquierda, versión o botón ✕ a la derecha
                     .child(
@@ -92,47 +99,53 @@ impl GalleryDlApp {
                             .flex()
                             .items_center()
                             .justify_between()
-                            .gap_2()
+                            .gap(px(8.0))
+                            .flex_shrink_0()
                             .child(
                                 div()
                                     .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .when(is_about, |row| {
-                                        row.child(app_icon(
-                                            IconType::Info,
-                                            18.0,
-                                            rgb(palette.accent_foreground),
-                                        ))
-                                    })
+                                    .flex_col()
+                                    .min_w(px(0.0))
+                                    .flex_1()
+                                    .gap(px(2.0))
                                     .child(
                                         div()
                                             .flex()
-                                            .flex_col()
-                                            .gap(px(2.))
+                                            .items_center()
+                                            .min_w(px(0.0))
+                                            .gap(px(8.0))
+                                            .when(is_about, |row| {
+                                                row.child(app_icon(
+                                                    IconType::Info,
+                                                    18.0,
+                                                    rgb(palette.accent_foreground),
+                                                ))
+                                            })
                                             .child(
                                                 div()
-                                                    .text_lg()
+                                                    .text_size(px(18.0))
                                                     .font_weight(FontWeight::BOLD)
                                                     .text_color(rgb(palette.foreground))
+                                                    .truncate()
                                                     .child(modal_title),
-                                            )
-                                            .when(is_about, |col| {
-                                                col.child(
-                                                    div()
-                                                        .text_xs()
-                                                        .text_color(rgb(palette.secondary_foreground))
-                                                        .child("Información del producto, licencia y canales oficiales"),
-                                                )
-                                            }),
-                                    ),
+                                            ),
+                                    )
+                                    .when(is_about, |col| {
+                                        col.child(
+                                            div()
+                                                .text_size(px(12.0))
+                                                .text_color(rgb(palette.secondary_foreground))
+                                                .child("Información del producto, licencia y canales oficiales"),
+                                        )
+                                    }),
                             )
                             .child(if is_about {
                                 div()
                                     .id("btn-close-about-x")
                                     .cursor_pointer()
-                                    .size(px(30.))
-                                    .rounded_lg()
+                                    .size(px(30.0))
+                                    .flex_shrink_0()
+                                    .rounded(px(8.0))
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -148,21 +161,28 @@ impl GalleryDlApp {
                                     .into_any_element()
                             } else {
                                 div()
-                                    .text_xs()
+                                    .text_size(px(12.0))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(rgb(palette.accent_foreground))
+                                    .flex_shrink_0()
                                     .child(format!("v{APP_VERSION}"))
                                     .into_any_element()
                             }),
                     )
-                    .child(div().w_full().h(px(1.)).bg(rgb(palette.border_subtle)))
+                    .child(
+                        div()
+                            .w_full()
+                            .h(px(1.0))
+                            .flex_shrink_0()
+                            .bg(rgb(palette.border_subtle)),
+                    )
                     .child(
                         div()
                             .id("modal-body-scroll")
                             .w_full()
-                            .min_w(px(0.))
+                            .min_w(px(0.0))
                             .flex_1()
-                            .min_h(px(0.))
+                            .min_h(px(0.0))
                             .overflow_y_scroll()
                             .child(body),
                     )

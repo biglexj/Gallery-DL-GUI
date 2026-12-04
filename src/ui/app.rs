@@ -27,7 +27,6 @@ use crate::{
         tray::{TrayEvent, TrayManager},
     },
     ui::{
-        components::controls::render_update_toast,
         modals::DialogTab,
         theme::{self, ThemeMode, ThemeName},
     },
@@ -82,9 +81,6 @@ pub struct GalleryDlApp {
     pub engine_status_message: Option<String>,
     pub cookie_status: Option<String>,
     pub app_update_state: app_updater::State,
-    pub app_update_manual: bool,
-    pub update_toast: Option<String>,
-    update_toast_ticks: u16,
     app_update_tx: Sender<Result<app_updater::Outcome, String>>,
     app_update_rx: Receiver<Result<app_updater::Outcome, String>>,
     picker_open: bool,
@@ -203,9 +199,6 @@ impl GalleryDlApp {
             engine_status_message: None,
             cookie_status,
             app_update_state: app_updater::State::Checking,
-            app_update_manual: false,
-            update_toast: None,
-            update_toast_ticks: 0,
             app_update_tx,
             app_update_rx,
             picker_open: false,
@@ -225,31 +218,11 @@ impl GalleryDlApp {
     fn poll_events(&mut self, cx: &mut Context<Self>) {
         let mut changed = false;
         while let Ok(result) = self.app_update_rx.try_recv() {
-            let manual = self.app_update_manual;
-            self.app_update_manual = false;
-            let show_toast = manual
-                && matches!(
-                    &result,
-                    Ok(app_updater::Outcome::Current(_))
-                        | Ok(app_updater::Outcome::Ahead(_)) if !cfg!(debug_assertions)
-                )
-                || (manual && matches!(&result, Ok(app_updater::Outcome::Current(_))));
             self.app_update_state = match result {
                 Ok(outcome) => app_updater::State::Done(outcome),
                 Err(message) => app_updater::State::Failed(message),
             };
-            if show_toast {
-                self.update_toast = Some("No se han encontrado actualizaciones".into());
-                self.update_toast_ticks = 67;
-            }
             changed = true;
-        }
-        if self.update_toast_ticks > 0 {
-            self.update_toast_ticks -= 1;
-            if self.update_toast_ticks == 0 {
-                self.update_toast = None;
-                changed = true;
-            }
         }
 
         while let Ok(res) = self.picker_rx.try_recv() {
@@ -502,8 +475,6 @@ impl GalleryDlApp {
         if matches!(self.app_update_state, app_updater::State::Checking) {
             return;
         }
-        self.app_update_manual = true;
-        self.update_toast = None;
         self.app_update_state = app_updater::State::Checking;
         cx.notify();
         let tx = self.app_update_tx.clone();
@@ -857,10 +828,6 @@ impl Render for GalleryDlApp {
                 &palette,
                 cx,
             ));
-        }
-
-        if let Some(msg) = &self.update_toast {
-            root = root.child(render_update_toast(msg, &palette));
         }
 
         root

@@ -1,11 +1,11 @@
 # Gallery-DL GUI
 
 > [!NOTE]
-> **Ramas del repositorio:** la nueva versión **Rust + GPUI (v2.0.0)** vive en **`main`**. La edición histórica anterior en **Kotlin Multiplatform / Compose Desktop (`v1.0.1`, descontinuada)** se conserva íntegra y congelada en la rama **`v-kmp`**.
+> **Ramas del repositorio:** la nueva versión **Rust + GPUI (v2.0.1)** vive en **`main`**. La edición histórica anterior en **Kotlin Multiplatform / Compose Desktop (`v1.0.1`, descontinuada)** se conserva íntegra y congelada en la rama **`v-kmp`**.
 
 Interfaz gráfica nativa de escritorio para Windows construida en **Rust + GPUI**. Facilita el uso del motor `gallery-dl` mediante una interfaz acelerada por GPU con temas **Aurora** y **Clásico**, consola en vivo, historial con miniaturas locales e integración directa con la extensión de navegador.
 
-Versión en desarrollo: `2.0.0` · [Descargas y novedades](https://biglexj.com/desarrollo/gallery-dl-gui) · [Historial](RELEASE_NOTES.md) · [Hoja de ruta](ROADMAP.md) · [Licencia GPL-2.0](LICENSE)
+Versión actual: `2.0.1` · [Descargas y novedades](https://biglexj.com/desarrollo/gallery-dl-gui) · [Historial](RELEASE_NOTES.md) · [Hoja de ruta](ROADMAP.md) · [Licencia GPL-2.0](LICENSE)
 
 ## 📸 Capturas de Pantalla
 

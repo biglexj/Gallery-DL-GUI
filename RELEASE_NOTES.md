@@ -1,6 +1,6 @@
 # 🚀 Gallery-DL-GUI — Historial de Versiones
 
-📌 **Versión actual: `2.0.0` · Versión mínima requerida: `0.0.1`**
+📌 **Versión actual: `2.0.1` · Versión mínima requerida: `0.0.1`**
 
 > [!IMPORTANT]
 > **Estándar SemVer Flexible (Core-Docs v1.7.0):**
@@ -8,6 +8,17 @@
 > - Se incrementa `PATCH`, `MINOR` o `MAJOR` según el alcance real del cambio y compatibilidad, sin saltos forzados de versión basados únicamente en alcanzar un dígito 9.
 
 > Las versiones se muestran en orden descendente: la más reciente aparece arriba y la más antigua abajo.
+
+---
+
+## [2.0.1] - 2026-12-03
+
+Parche de pulido visual y comportamiento en el diálogo «Acerca de» y en el tema claro:
+
+- Se alinea el icono junto al título con el subtítulo debajo tanto en la cabecera de «Acerca de» como en la tarjeta de «Actualizaciones», adoptando un icono de reloj para representar el estado de versión.
+- Se actualiza el mensaje cuando no hay actualizaciones nuevas a `Estás en la última versión · v2.0.1` en compilaciones públicas, manteniendo `Versión de desarrollo · publicada v...` en entorno de desarrollo para evitar confusiones.
+- Se suprime el aviso flotante duplicado arriba de la ventana cuando el modal ya muestra el resultado en pantalla.
+- Se incorpora la variante clara completa para la consola de salida de logs en modo claro (Aurora y Clásico).
 
 ---
 
